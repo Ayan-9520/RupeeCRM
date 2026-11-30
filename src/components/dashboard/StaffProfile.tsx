@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BadgeCheck, CalendarDays, Camera, Hash, Loader2, Mail, MapPin, Phone, UserCheck, Users } from "lucide-react";
+import { BadgeCheck, Loader2, Users } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { getMyDesk, saveHrProfile, type DeskNode, type DeskPerson } from "@/lib/python-api";
 import { departmentLabel } from "@/lib/login-door";
@@ -251,87 +251,52 @@ export function StaffProfile() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-4">
-      <section className="overflow-hidden rounded-3xl border border-[#d8ecdd] bg-white shadow-[0_12px_32px_rgba(16,102,42,0.08)]">
-        <div className="relative h-24 bg-gradient-to-r from-[#0D4F20] via-[#10662A] to-[#390A5D]">
-          <div className="absolute inset-0 opacity-20 [background-image:radial-gradient(circle_at_20%_30%,white_1px,transparent_1px)] [background-size:18px_18px]" />
-          <span className="absolute right-4 top-3 inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur">
-            <BadgeCheck className="size-3.5" /> {admin ? "Admin" : departmentLabel(me.department) || "RupeeDial team"}
+      <section className="overflow-hidden rounded-3xl border border-[#d8ecdd] bg-white shadow-[0_12px_32px_rgba(16,102,42,0.06)]">
+        <div className="h-1.5 bg-gradient-to-r from-[#10662A] to-[#390A5D]" />
+        <div className="flex flex-wrap items-center gap-4 px-5 py-4">
+          <div className="flex flex-col items-start gap-2">
+            <button type="button" onClick={() => setPhotoOpen(true)} className="grid size-20 place-items-center overflow-hidden rounded-full bg-[#E8F7EC] font-display text-2xl font-bold text-[#10662A] shadow-[0_0_0_3px_#390A5D] ring-4 ring-white" aria-label="Update profile picture">
+              {form.photo ? <img src={form.photo} alt="" className="h-full w-full object-cover" /> : initial}
+            </button>
+            <button type="button" onClick={() => setPhotoOpen(true)} className="text-xs font-semibold text-[#10662A]">Change photo</button>
+          </div>
+          <div className="min-w-0 flex-1">
+            <h1 className="font-display text-xl font-bold text-[#390A5D]">
+              {me.full_name}
+              {me.sales_grade ? <span className="ml-2 text-sm font-semibold text-[#5c4d72]">({me.sales_grade})</span> : null}
+            </h1>
+            <p className="text-sm text-[#5c4d72]">{me.sales_title || "Employee"} · {departmentLabel(me.department) || "RupeeDial"}</p>
+            <p className="mt-1 truncate font-mono text-xs text-[#10662A]">{me.employee_code || "—"} · joined {when(me.joined_at)} · profile {completion}%</p>
+          </div>
+          <span className="inline-flex items-center gap-1 rounded-full bg-[#efe7f7] px-3 py-1 text-[11px] font-semibold text-[#390A5D]">
+            <BadgeCheck className="size-3.5" /> {admin ? "Admin" : departmentLabel(me.department) || "Team"}
           </span>
         </div>
-        <div className="px-5 pb-5">
-          <div className="-mt-12 flex flex-wrap items-end gap-4">
-            <button type="button" onClick={() => setPhotoOpen(true)} className="group relative grid size-24 place-items-center overflow-hidden rounded-2xl bg-[#E8F7EC] font-display text-3xl font-bold text-[#10662A] ring-4 ring-white shadow-lg" aria-label="Update profile picture">
-              {form.photo ? <img src={form.photo} alt="" className="h-full w-full object-cover" /> : initial}
-              <span className="absolute inset-x-0 bottom-0 grid place-items-center bg-black/45 py-1 text-white opacity-0 transition group-hover:opacity-100">
-                <Camera className="size-4" />
-              </span>
-            </button>
-            <div className="min-w-[220px] flex-1 pb-1">
-              <h1 className="font-display text-2xl font-bold text-[#390A5D]">
-                {me.full_name}
-                {me.sales_grade ? <span className="ml-2 rounded-full bg-[#efe7f7] px-2 py-0.5 align-middle text-xs font-semibold text-[#390A5D]">{me.sales_grade}</span> : null}
-              </h1>
-              <p className="text-sm font-medium text-[#10662A]">{me.sales_title || "Employee"} · {shown(form.office) === "—" ? "RupeeDial" : form.office}</p>
-            </div>
-            <button type="button" onClick={() => setPhotoOpen(true)} className="mb-1 inline-flex h-8 items-center gap-1.5 rounded-full border border-[#d8ecdd] bg-white px-3 text-xs font-semibold text-[#10662A] hover:bg-[#f2faf4]">
-              <Camera className="size-3.5" /> Change photo
-            </button>
-          </div>
-
-          <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-4">
-            {(
-              [
-                [Hash, "Employee code", me.employee_code || "—"],
-                [CalendarDays, "Date of join", when(me.joined_at)],
-                [UserCheck, "Reports to", boss ? `${boss.full_name}${boss.sales_grade ? ` (${boss.sales_grade})` : ""}` : "—"],
-                [Users, "Team size", String(countTeam(desk.team))],
-              ] as [typeof Hash, string, string][]
-            ).map(([Icon, label, value]) => (
-              <div key={label} className="flex items-center gap-2.5 rounded-2xl border border-[#e3f1e7] bg-gradient-to-br from-[#f6fbf7] to-white px-3 py-2">
-                <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-[#e6f4ea] text-[#087A35]"><Icon className="size-4" /></span>
-                <div className="min-w-0">
-                  <p className="text-[10px] font-semibold uppercase tracking-wide text-[#5c4d72]">{label}</p>
-                  <p className="truncate text-sm font-semibold text-[#390A5D]">{value}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-3 grid gap-2 text-sm md:grid-cols-3">
-            {(
-              [
-                [Mail, me.email],
-                [Phone, shown(me.phone)],
-                [MapPin, shown(form.address)],
-              ] as [typeof Mail, string][]
-            ).map(([Icon, value], index) => (
-              <div key={index} className="flex min-w-0 items-center gap-2 text-[#390A5D]">
-                <Icon className="size-4 shrink-0 text-[#087A35]" />
-                <span className="truncate">{value}</span>
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-4">
-            <div className="flex justify-between text-[11px] font-semibold text-[#5c4d72]">
-              <span>Profile complete</span>
-              <span className="text-[#087A35]">{completion}%</span>
-            </div>
-            <div className="mt-1 h-1.5 rounded-full bg-[#eef6f0]">
-              <div className="h-1.5 rounded-full bg-gradient-to-r from-[#087A35] to-[#34a853]" style={{ width: `${completion}%` }} />
-            </div>
-          </div>
+        <div className="grid grid-cols-2 gap-x-4 gap-y-1 border-t border-[#d8ecdd] px-5 py-3 text-xs md:grid-cols-4">
+          {(
+            [
+              ["Email", me.email],
+              ["Phone", shown(me.phone)],
+              ["Reports to", boss ? `${boss.full_name}${boss.sales_grade ? ` (${boss.sales_grade})` : ""}` : "—"],
+              ["Team size", String(countTeam(desk.team))],
+            ] as [string, string][]
+          ).map(([label, value]) => (
+            <p key={label} className="truncate">
+              <span className="text-[#5c4d72]">{label} · </span>
+              <span className="font-semibold text-[#390A5D]">{value}</span>
+            </p>
+          ))}
         </div>
       </section>
 
-      <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#d8ecdd] bg-white/90 p-1.5 shadow-sm backdrop-blur">
-        <div className="flex flex-wrap gap-1">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap gap-2">
           {TABS.filter((item) => (item === "Bank & Statutory" || item === "Agent Details" || item === "Visa" ? staff : item === "My team" ? showTeam : true)).map((item) => (
             <button
               key={item}
               type="button"
               onClick={() => setTab(item)}
-              className={`rounded-full px-3 py-1.5 text-sm font-semibold ${tab === item ? "bg-gradient-to-r from-[#087A35] to-[#0b9a45] text-white shadow" : "text-[#390A5D] hover:bg-[#f2faf4]"}`}
+              className={`rounded-full px-3 py-1.5 text-sm font-semibold ${tab === item ? "bg-[#10662A] text-white" : "border border-[#d8ecdd] bg-white text-[#390A5D]"}`}
             >
               {item}
             </button>
