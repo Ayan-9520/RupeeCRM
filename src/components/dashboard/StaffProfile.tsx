@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Loader2, Users } from "lucide-react";
+import { BadgeCheck, CalendarDays, Camera, Hash, Loader2, Mail, MapPin, Phone, UserCheck, Users } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { getMyDesk, saveHrProfile, type DeskNode, type DeskPerson } from "@/lib/python-api";
 import { departmentLabel } from "@/lib/login-door";
@@ -87,9 +87,9 @@ function when(value: string | null | undefined) {
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
-    <div className="grid grid-cols-[160px_1fr] gap-3 border-b border-[#f3f6f4] py-2 text-sm last:border-0">
-      <div className="text-[#5c4d72]">{label}</div>
-      <div className="font-medium text-[#14281c]">{value}</div>
+    <div className="grid grid-cols-[140px_1fr] gap-3 border-b border-dashed border-[#eef3ef] py-1.5 text-[13px] last:border-0">
+      <div className="text-[#6b5f80]">{label}</div>
+      <div className={value === "—" ? "text-slate-300" : "font-semibold text-[#390A5D]"}>{value}</div>
     </div>
   );
 }
@@ -108,19 +108,23 @@ function Field({
   onChange: (name: string, value: string) => void;
 }) {
   return (
-    <label className="grid grid-cols-1 gap-1 border-b border-[#f3f6f4] py-2 text-sm last:border-0 sm:grid-cols-[160px_1fr] sm:gap-3">
-      <span className="text-[#5c4d72]">{label}</span>
+    <label className="grid grid-cols-1 items-center gap-1 border-b border-dashed border-[#eef3ef] py-1.5 text-[13px] last:border-0 sm:grid-cols-[140px_1fr] sm:gap-3">
+      <span className="text-[#6b5f80]">{label}</span>
       {editing ? (
         <input
           value={form[name] || ""}
           onChange={(event) => onChange(name, event.target.value)}
-          className="h-10 w-full rounded-xl border border-[#d8ecdd] bg-[#F4FBF6] px-3 text-sm text-[#14281c] outline-none focus:border-[#10662A] focus:bg-white"
+          className="h-9 w-full rounded-xl border border-[#d8ecdd] bg-[#F4FBF6] px-3 text-sm text-[#14281c] outline-none focus:border-[#10662A] focus:bg-white"
         />
       ) : (
-        <span className="font-medium text-[#14281c]">{shown(form[name])}</span>
+        <span className={shown(form[name]) === "—" ? "text-slate-300" : "font-semibold text-[#390A5D]"}>{shown(form[name])}</span>
       )}
     </label>
   );
+}
+
+function countTeam(nodes: DeskNode[]): number {
+  return nodes.reduce((sum, node) => sum + 1 + countTeam(node.children), 0);
 }
 
 function TeamBranch({ node }: { node: DeskNode }) {
@@ -242,49 +246,92 @@ export function StaffProfile() {
   const boss = desk.chain[0];
   const initial = (me.full_name || "?").trim().charAt(0).toUpperCase();
   const set = (name: string, value: string) => setForm((current) => ({ ...current, [name]: value }));
+  const keyFields = ["personal_email", "birthday", "gender", "address", "whatsapp", "base_location", "blood_group", "father_name", "qualification", "emergency_phone", "emergency_person", "education_lines", "language_lines", "photo"];
+  const completion = Math.round((keyFields.filter((key) => (form[key] || "").trim()).length / keyFields.length) * 100);
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5">
-      <section className="overflow-hidden rounded-3xl border border-[#d8ecdd] bg-white shadow-[0_12px_32px_rgba(16,102,42,0.06)]">
-        <div className="h-1.5 bg-[#10662A]" />
-        <div className="p-6">
-        <div className="flex flex-wrap gap-6">
-          <div className="flex flex-col items-center gap-2">
-            <button type="button" onClick={() => setPhotoOpen(true)} className="grid size-24 place-items-center overflow-hidden rounded-full bg-[#E8F7EC] font-display text-3xl font-bold text-[#10662A] ring-4 ring-white shadow-[0_0_0_3px_#10662A]" aria-label="Update profile picture">
-              {form.photo ? <img src={form.photo} alt="" className="h-full w-full object-cover" /> : initial}
-            </button>
-            <button type="button" onClick={() => setPhotoOpen(true)} className="text-xs font-semibold text-[#10662A]">Change photo</button>
-          </div>
-          <div className="min-w-[220px] flex-1">
-            <h1 className="font-display text-2xl font-bold text-[#390A5D]">
-              {me.full_name}
-              {me.sales_grade ? <span className="ml-2 text-lg text-[#5c4d72]">({me.sales_grade})</span> : null}
-            </h1>
-            <p className="text-sm text-[#5c4d72]">Employee code · {me.employee_code}</p>
-            <p className="mt-1 text-sm font-medium text-[#14281c]">{me.sales_title || "Employee"}</p>
-            <p className="text-sm text-[#5c4d72]">{shown(form.office) === "—" ? "RupeeDial" : form.office}</p>
-            <p className="text-sm text-[#5c4d72]">Date of join · {when(me.joined_at)}</p>
-          </div>
-          <div className="min-w-[260px] flex-1 text-sm">
-            <Row label="Email" value={me.email} />
-            <Row label="Birthday" value={shown(form.birthday)} />
-            <Row label="Address" value={shown(form.address)} />
-            <Row label="Gender" value={shown(form.gender)} />
-            <Row label="Employment status" value={shown(form.employment_status)} />
-            <Row label="Reports to" value={boss ? `${boss.full_name}${boss.sales_grade ? ` (${boss.sales_grade})` : ""}` : "—"} />
-          </div>
+    <div className="mx-auto max-w-5xl space-y-4">
+      <section className="overflow-hidden rounded-3xl border border-[#d8ecdd] bg-white shadow-[0_12px_32px_rgba(16,102,42,0.08)]">
+        <div className="relative h-24 bg-gradient-to-r from-[#0D4F20] via-[#10662A] to-[#390A5D]">
+          <div className="absolute inset-0 opacity-20 [background-image:radial-gradient(circle_at_20%_30%,white_1px,transparent_1px)] [background-size:18px_18px]" />
+          <span className="absolute right-4 top-3 inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur">
+            <BadgeCheck className="size-3.5" /> {admin ? "Admin" : departmentLabel(me.department) || "RupeeDial team"}
+          </span>
         </div>
+        <div className="px-5 pb-5">
+          <div className="-mt-12 flex flex-wrap items-end gap-4">
+            <button type="button" onClick={() => setPhotoOpen(true)} className="group relative grid size-24 place-items-center overflow-hidden rounded-2xl bg-[#E8F7EC] font-display text-3xl font-bold text-[#10662A] ring-4 ring-white shadow-lg" aria-label="Update profile picture">
+              {form.photo ? <img src={form.photo} alt="" className="h-full w-full object-cover" /> : initial}
+              <span className="absolute inset-x-0 bottom-0 grid place-items-center bg-black/45 py-1 text-white opacity-0 transition group-hover:opacity-100">
+                <Camera className="size-4" />
+              </span>
+            </button>
+            <div className="min-w-[220px] flex-1 pb-1">
+              <h1 className="font-display text-2xl font-bold text-[#390A5D]">
+                {me.full_name}
+                {me.sales_grade ? <span className="ml-2 rounded-full bg-[#efe7f7] px-2 py-0.5 align-middle text-xs font-semibold text-[#390A5D]">{me.sales_grade}</span> : null}
+              </h1>
+              <p className="text-sm font-medium text-[#10662A]">{me.sales_title || "Employee"} · {shown(form.office) === "—" ? "RupeeDial" : form.office}</p>
+            </div>
+            <button type="button" onClick={() => setPhotoOpen(true)} className="mb-1 inline-flex h-8 items-center gap-1.5 rounded-full border border-[#d8ecdd] bg-white px-3 text-xs font-semibold text-[#10662A] hover:bg-[#f2faf4]">
+              <Camera className="size-3.5" /> Change photo
+            </button>
+          </div>
+
+          <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-4">
+            {(
+              [
+                [Hash, "Employee code", me.employee_code || "—"],
+                [CalendarDays, "Date of join", when(me.joined_at)],
+                [UserCheck, "Reports to", boss ? `${boss.full_name}${boss.sales_grade ? ` (${boss.sales_grade})` : ""}` : "—"],
+                [Users, "Team size", String(countTeam(desk.team))],
+              ] as [typeof Hash, string, string][]
+            ).map(([Icon, label, value]) => (
+              <div key={label} className="flex items-center gap-2.5 rounded-2xl border border-[#e3f1e7] bg-gradient-to-br from-[#f6fbf7] to-white px-3 py-2">
+                <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-[#e6f4ea] text-[#087A35]"><Icon className="size-4" /></span>
+                <div className="min-w-0">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-[#5c4d72]">{label}</p>
+                  <p className="truncate text-sm font-semibold text-[#390A5D]">{value}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-3 grid gap-2 text-sm md:grid-cols-3">
+            {(
+              [
+                [Mail, me.email],
+                [Phone, shown(me.phone)],
+                [MapPin, shown(form.address)],
+              ] as [typeof Mail, string][]
+            ).map(([Icon, value], index) => (
+              <div key={index} className="flex min-w-0 items-center gap-2 text-[#390A5D]">
+                <Icon className="size-4 shrink-0 text-[#087A35]" />
+                <span className="truncate">{value}</span>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-4">
+            <div className="flex justify-between text-[11px] font-semibold text-[#5c4d72]">
+              <span>Profile complete</span>
+              <span className="text-[#087A35]">{completion}%</span>
+            </div>
+            <div className="mt-1 h-1.5 rounded-full bg-[#eef6f0]">
+              <div className="h-1.5 rounded-full bg-gradient-to-r from-[#087A35] to-[#34a853]" style={{ width: `${completion}%` }} />
+            </div>
+          </div>
         </div>
       </section>
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap gap-2">
+      <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#d8ecdd] bg-white/90 p-1.5 shadow-sm backdrop-blur">
+        <div className="flex flex-wrap gap-1">
           {TABS.filter((item) => (item === "Bank & Statutory" || item === "Agent Details" || item === "Visa" ? staff : item === "My team" ? showTeam : true)).map((item) => (
             <button
               key={item}
               type="button"
               onClick={() => setTab(item)}
-              className={`rounded-full px-3 py-1.5 text-sm font-semibold ${tab === item ? "bg-[#10662A] text-white" : "bg-white text-[#390A5D] border border-[#d8ecdd]"}`}
+              className={`rounded-full px-3 py-1.5 text-sm font-semibold ${tab === item ? "bg-gradient-to-r from-[#087A35] to-[#0b9a45] text-white shadow" : "text-[#390A5D] hover:bg-[#f2faf4]"}`}
             >
               {item}
             </button>
@@ -305,23 +352,23 @@ export function StaffProfile() {
 
       {tab === "Profile" ? (
         <div className="grid gap-4 lg:grid-cols-2">
-          <section className="rounded-3xl border border-[#d8ecdd] bg-white p-5 shadow-[0_8px_24px_rgba(16,102,42,0.05)]">
-            <h2 className="font-semibold text-[#390A5D]">Contact details</h2>
+          <section className="rounded-2xl border border-[#d8ecdd] bg-white p-4 shadow-[0_6px_20px_rgba(16,102,42,0.05)] transition hover:shadow-[0_10px_28px_rgba(16,102,42,0.08)]">
+            <h2 className="mb-1 flex items-center gap-2 border-b border-[#eef6f0] pb-2 text-sm font-bold text-[#390A5D] before:h-4 before:w-1 before:rounded-full before:bg-gradient-to-b before:from-[#087A35] before:to-[#390A5D] before:content-['']">Contact details</h2>
             <Field label="Personal email" name="personal_email" form={form} editing={editing} onChange={set} />
             <Field label="Current address" name="address" form={form} editing={editing} onChange={set} />
             <Row label="Phone" value={shown(me.phone)} />
             <Field label="WhatsApp" name="whatsapp" form={form} editing={editing} onChange={set} />
           </section>
-          <section className="rounded-3xl border border-[#d8ecdd] bg-white p-5 shadow-[0_8px_24px_rgba(16,102,42,0.05)]">
-            <h2 className="font-semibold text-[#390A5D]">Social</h2>
+          <section className="rounded-2xl border border-[#d8ecdd] bg-white p-4 shadow-[0_6px_20px_rgba(16,102,42,0.05)] transition hover:shadow-[0_10px_28px_rgba(16,102,42,0.08)]">
+            <h2 className="mb-1 flex items-center gap-2 border-b border-[#eef6f0] pb-2 text-sm font-bold text-[#390A5D] before:h-4 before:w-1 before:rounded-full before:bg-gradient-to-b before:from-[#087A35] before:to-[#390A5D] before:content-['']">Social</h2>
             <Field label="Facebook" name="facebook" form={form} editing={editing} onChange={set} />
             <Field label="LinkedIn" name="linkedin" form={form} editing={editing} onChange={set} />
             <Field label="Skype" name="skype" form={form} editing={editing} onChange={set} />
             <Field label="Twitter" name="twitter" form={form} editing={editing} onChange={set} />
             <Field label="About me" name="about" form={form} editing={editing} onChange={set} />
           </section>
-          <section className="rounded-3xl border border-[#d8ecdd] bg-white p-5 shadow-[0_8px_24px_rgba(16,102,42,0.05)]">
-            <h2 className="font-semibold text-[#390A5D]">Employment</h2>
+          <section className="rounded-2xl border border-[#d8ecdd] bg-white p-4 shadow-[0_6px_20px_rgba(16,102,42,0.05)] transition hover:shadow-[0_10px_28px_rgba(16,102,42,0.08)]">
+            <h2 className="mb-1 flex items-center gap-2 border-b border-[#eef6f0] pb-2 text-sm font-bold text-[#390A5D] before:h-4 before:w-1 before:rounded-full before:bg-gradient-to-b before:from-[#087A35] before:to-[#390A5D] before:content-['']">Employment</h2>
             <Row label="Department" value={departmentLabel(me.department) || "—"} />
             <Row label="Designation" value={me.sales_title || "—"} />
             <Row label="Seat" value={me.finance_level ? LEVEL[me.finance_level] || me.finance_level : "—"} />
@@ -345,8 +392,8 @@ export function StaffProfile() {
             <Field label="Gender" name="gender" form={form} editing={editing} onChange={set} />
             {admin ? <Field label="Employment status" name="employment_status" form={form} editing={editing} onChange={set} /> : null}
           </section>
-          <section className="rounded-3xl border border-[#d8ecdd] bg-white p-5 shadow-[0_8px_24px_rgba(16,102,42,0.05)]">
-            <h2 className="font-semibold text-[#390A5D]">Personal</h2>
+          <section className="rounded-2xl border border-[#d8ecdd] bg-white p-4 shadow-[0_6px_20px_rgba(16,102,42,0.05)] transition hover:shadow-[0_10px_28px_rgba(16,102,42,0.08)]">
+            <h2 className="mb-1 flex items-center gap-2 border-b border-[#eef6f0] pb-2 text-sm font-bold text-[#390A5D] before:h-4 before:w-1 before:rounded-full before:bg-gradient-to-b before:from-[#087A35] before:to-[#390A5D] before:content-['']">Personal</h2>
             <Field label="Blood group" name="blood_group" form={form} editing={editing} onChange={set} />
             <Field label="Father's name" name="father_name" form={form} editing={editing} onChange={set} />
             <Field label="Spouse name" name="spouse_name" form={form} editing={editing} onChange={set} />
@@ -358,14 +405,14 @@ export function StaffProfile() {
             {staff ? <Field label="Aadhaar" name="aadhaar" form={form} editing={editing} onChange={set} /> : null}
             <Field label="Specially abled" name="specially_abled" form={form} editing={editing} onChange={set} />
           </section>
-          <section className="rounded-3xl border border-[#d8ecdd] bg-white p-5 shadow-[0_8px_24px_rgba(16,102,42,0.05)]">
-            <h2 className="font-semibold text-[#390A5D]">Emergency contact</h2>
+          <section className="rounded-2xl border border-[#d8ecdd] bg-white p-4 shadow-[0_6px_20px_rgba(16,102,42,0.05)] transition hover:shadow-[0_10px_28px_rgba(16,102,42,0.08)]">
+            <h2 className="mb-1 flex items-center gap-2 border-b border-[#eef6f0] pb-2 text-sm font-bold text-[#390A5D] before:h-4 before:w-1 before:rounded-full before:bg-gradient-to-b before:from-[#087A35] before:to-[#390A5D] before:content-['']">Emergency contact</h2>
             <Field label="Phone" name="emergency_phone" form={form} editing={editing} onChange={set} />
             <Field label="Contact person" name="emergency_person" form={form} editing={editing} onChange={set} />
             <Field label="Relation" name="emergency_relation" form={form} editing={editing} onChange={set} />
           </section>
-          <section className="rounded-3xl border border-[#d8ecdd] bg-white p-5 shadow-[0_8px_24px_rgba(16,102,42,0.05)]">
-            <h2 className="font-semibold text-[#390A5D]">Education</h2>
+          <section className="rounded-2xl border border-[#d8ecdd] bg-white p-4 shadow-[0_6px_20px_rgba(16,102,42,0.05)] transition hover:shadow-[0_10px_28px_rgba(16,102,42,0.08)]">
+            <h2 className="mb-1 flex items-center gap-2 border-b border-[#eef6f0] pb-2 text-sm font-bold text-[#390A5D] before:h-4 before:w-1 before:rounded-full before:bg-gradient-to-b before:from-[#087A35] before:to-[#390A5D] before:content-['']">Education</h2>
             {editing ? (
               <textarea value={form.education_lines} onChange={(event) => set("education_lines", event.target.value)} placeholder={"Course | College | Year | Percent"} className="mt-3 min-h-24 w-full rounded-xl border border-[#d8ecdd] p-3 text-sm" />
             ) : (
@@ -384,8 +431,8 @@ export function StaffProfile() {
               </table>
             )}
           </section>
-          <section className="rounded-3xl border border-[#d8ecdd] bg-white p-5 shadow-[0_8px_24px_rgba(16,102,42,0.05)] lg:col-span-2">
-            <h2 className="font-semibold text-[#390A5D]">Languages</h2>
+          <section className="rounded-2xl border border-[#d8ecdd] bg-white p-4 shadow-[0_6px_20px_rgba(16,102,42,0.05)] transition hover:shadow-[0_10px_28px_rgba(16,102,42,0.08)] lg:col-span-2">
+            <h2 className="mb-1 flex items-center gap-2 border-b border-[#eef6f0] pb-2 text-sm font-bold text-[#390A5D] before:h-4 before:w-1 before:rounded-full before:bg-gradient-to-b before:from-[#087A35] before:to-[#390A5D] before:content-['']">Languages</h2>
             {editing ? (
               <textarea value={form.language_lines} onChange={(event) => set("language_lines", event.target.value)} placeholder={"English | Fluent"} className="mt-3 min-h-20 w-full rounded-xl border border-[#d8ecdd] p-3 text-sm" />
             ) : (
@@ -408,8 +455,8 @@ export function StaffProfile() {
       ) : null}
 
       {tab === "Bank & Statutory" && staff ? (
-        <section className="rounded-3xl border border-[#d8ecdd] bg-white p-5 shadow-[0_8px_24px_rgba(16,102,42,0.05)]">
-          <h2 className="font-semibold text-[#390A5D]">Bank & statutory</h2>
+        <section className="rounded-2xl border border-[#d8ecdd] bg-white p-4 shadow-[0_6px_20px_rgba(16,102,42,0.05)] transition hover:shadow-[0_10px_28px_rgba(16,102,42,0.08)]">
+          <h2 className="mb-1 flex items-center gap-2 border-b border-[#eef6f0] pb-2 text-sm font-bold text-[#390A5D] before:h-4 before:w-1 before:rounded-full before:bg-gradient-to-b before:from-[#087A35] before:to-[#390A5D] before:content-['']">Bank & statutory</h2>
           <Field label="Bank name" name="bank_name" form={form} editing={editing} onChange={set} />
           <Field label="Account number" name="account_number" form={form} editing={editing} onChange={set} />
           <Field label="IFSC" name="ifsc" form={form} editing={editing} onChange={set} />
@@ -419,8 +466,8 @@ export function StaffProfile() {
       ) : null}
 
       {tab === "Agent Details" && staff ? (
-        <section className="rounded-3xl border border-[#d8ecdd] bg-white p-5 shadow-[0_8px_24px_rgba(16,102,42,0.05)]">
-          <h2 className="font-semibold text-[#390A5D]">Agent details</h2>
+        <section className="rounded-2xl border border-[#d8ecdd] bg-white p-4 shadow-[0_6px_20px_rgba(16,102,42,0.05)] transition hover:shadow-[0_10px_28px_rgba(16,102,42,0.08)]">
+          <h2 className="mb-1 flex items-center gap-2 border-b border-[#eef6f0] pb-2 text-sm font-bold text-[#390A5D] before:h-4 before:w-1 before:rounded-full before:bg-gradient-to-b before:from-[#087A35] before:to-[#390A5D] before:content-['']">Agent details</h2>
           <Row label="Employee code" value={me.employee_code} />
           {admin ? <Field label="Agent code" name="agent_code" form={form} editing={editing} onChange={set} /> : <Row label="Agent code" value={shown(form.agent_code)} />}
           <Row label="Department" value={departmentLabel(me.department) || "—"} />
@@ -429,15 +476,15 @@ export function StaffProfile() {
       ) : null}
 
       {tab === "Documents" ? (
-        <section className="rounded-3xl border border-[#d8ecdd] bg-white p-5 shadow-[0_8px_24px_rgba(16,102,42,0.05)]">
-          <h2 className="font-semibold text-[#390A5D]">Documents</h2>
+        <section className="rounded-2xl border border-[#d8ecdd] bg-white p-4 shadow-[0_6px_20px_rgba(16,102,42,0.05)] transition hover:shadow-[0_10px_28px_rgba(16,102,42,0.08)]">
+          <h2 className="mb-1 flex items-center gap-2 border-b border-[#eef6f0] pb-2 text-sm font-bold text-[#390A5D] before:h-4 before:w-1 before:rounded-full before:bg-gradient-to-b before:from-[#087A35] before:to-[#390A5D] before:content-['']">Documents</h2>
           <p className="mt-3 text-sm text-[#5c4d72]">No documents on this profile yet.</p>
         </section>
       ) : null}
 
       {tab === "Visa" && staff ? (
-        <section className="rounded-3xl border border-[#d8ecdd] bg-white p-5 shadow-[0_8px_24px_rgba(16,102,42,0.05)]">
-          <h2 className="font-semibold text-[#390A5D]">Visa</h2>
+        <section className="rounded-2xl border border-[#d8ecdd] bg-white p-4 shadow-[0_6px_20px_rgba(16,102,42,0.05)] transition hover:shadow-[0_10px_28px_rgba(16,102,42,0.08)]">
+          <h2 className="mb-1 flex items-center gap-2 border-b border-[#eef6f0] pb-2 text-sm font-bold text-[#390A5D] before:h-4 before:w-1 before:rounded-full before:bg-gradient-to-b before:from-[#087A35] before:to-[#390A5D] before:content-['']">Visa</h2>
           <Field label="Country" name="visa_country" form={form} editing={editing} onChange={set} />
           <Field label="Visa type" name="visa_type" form={form} editing={editing} onChange={set} />
           <Field label="Valid till" name="visa_expiry" form={form} editing={editing} onChange={set} />
@@ -480,7 +527,7 @@ export function StaffProfile() {
       ) : null}
 
       {tab === "My team" && showTeam ? (
-        <section className="rounded-3xl border border-[#d8ecdd] bg-white p-5 shadow-[0_8px_24px_rgba(16,102,42,0.05)]">
+        <section className="rounded-2xl border border-[#d8ecdd] bg-white p-4 shadow-[0_6px_20px_rgba(16,102,42,0.05)] transition hover:shadow-[0_10px_28px_rgba(16,102,42,0.08)]">
           <div className="flex items-center gap-2 font-semibold text-[#390A5D]">
             <Users className="size-4 text-[#10662A]" /> My team
           </div>
