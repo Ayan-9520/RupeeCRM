@@ -353,6 +353,18 @@ def _on_day(row: LoanCase) -> str:
     return created.astimezone(IST).date().isoformat()
 
 
+def bank_desk(user: User) -> bool:
+    """OPS bank desk records login, sanction, disbursement, and rejection. Not payout."""
+    return user.role == "coordinator" and user.department == "OPS" and not user.finance_level
+
+
+BANK_DESK_FIELDS = {
+    "stage", "flag", "sanctioned_amount", "bank_name", "application_no", "lan",
+    "bank_rm", "bank_rm_phone", "bankers", "expected_sanction_on", "lender_status",
+}
+BANK_DESK_STAGES = {"submitted", "logged_in", "sanctioned", "disbursed"}
+
+
 def sees_all_cases(user: User) -> bool:
     if user.role in {"admin", "ceo", "super_admin"}:
         return True
@@ -786,7 +798,15 @@ def update_case(db: Session, user: User, case_id: UUID, payload: dict) -> dict:
     row = _visible(db, user).filter(LoanCase.id == case_id).first()
     if not row:
         raise LookupError("Case not found")
-    if user.role not in {"admin", "ceo", "super_admin"}:
+    if bank_desk(user):
+        extra = set(payload) - BANK_DESK_FIELDS
+        if extra:
+            raise PermissionError("Bank desk can record login, sanction, disbursement, or rejection only")
+        if payload.get("stage") and str(payload["stage"]) not in BANK_DESK_STAGES:
+            raise PermissionError("Bank desk cannot move a file into accounts stages")
+        if row.counted:
+            raise PermissionError("Accounts has already booked this file")
+    elif user.role not in {"admin", "ceo", "super_admin"}:
         if user.role not in {"dsa", "affiliate"}:
             raise PermissionError("Only admin can edit a case file")
         kept = (

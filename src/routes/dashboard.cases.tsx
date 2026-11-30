@@ -556,7 +556,16 @@ function CasesPage() {
           </>) : null}
         </section>
       ) : active && money && bankDesk ? (
-        <BankFile active={active} onBack={() => setActive(null)} />
+        <BankFile active={active} saving={saving} onBack={() => setActive(null)} onChange={setActive} onSave={() => void save({
+          stage: active.stage,
+          flag: active.flag,
+          sanctioned_amount: active.sanctioned_amount,
+          bank_name: active.bank_name,
+          application_no: active.application_no,
+          lan: active.lan,
+          bank_rm: active.bank_rm,
+          expected_sanction_on: active.expected_sanction_on,
+        })} onUploaded={setActive} />
       ) : active && money ? (
         <CaseForm
           active={active}
@@ -772,20 +781,15 @@ function CasesPage() {
   );
 }
 
-function BankFile({ active, onBack }: { active: LoanCaseFile; onBack: () => void }) {
+function BankFile({ active, saving, onBack, onChange, onSave, onUploaded }: { active: LoanCaseFile; saving: boolean; onBack: () => void; onChange: (row: LoanCaseFile) => void; onSave: () => void; onUploaded: (row: LoanCaseFile) => void }) {
+  const edit = (patch: Partial<LoanCaseFile>) => onChange({ ...active, ...patch });
   const facts: [string, string][] = [
     ["Deal number", active.deal_no],
-    ["Loan stage", active.flag === "cancelled" ? "Cancelled" : active.stage_label],
     ["Client", active.client_name || "—"],
     ["Phone", active.client_phone || "—"],
     ["Product", active.loan_type || "—"],
-    ["Bank", active.bank_name || "—"],
-    ["Bank officer", active.bank_rm || "—"],
     ["Partner", [active.partner_name, active.partner_code].filter(Boolean).join(" · ") || "—"],
-    ["Loan amount", `₹${inr(active.loan_amount)}`],
-    ["Sanctioned amount", `₹${inr(active.sanctioned_amount)}`],
-    ["Submitted", active.submitted_on || "—"],
-    ["Submitted by", active.submitted_by || "—"],
+    ["Logged amount", `₹${inr(active.loan_amount)}`],
   ];
   return (
     <section className="space-y-4 rounded-2xl border border-[#d8ecdd] bg-white p-4 sm:p-5">
@@ -802,14 +806,35 @@ function BankFile({ active, onBack }: { active: LoanCaseFile; onBack: () => void
           </div>
         ))}
       </dl>
-      <p className="text-sm text-[#5c4d72]">
-        {active.flag === "cancelled"
-          ? "The bank rejected this file, or it was cancelled. There is no partner invoice on a rejected file."
-          : active.stage === "disbursed"
-            ? "The loan is marked disbursed. The customer’s loan money comes from the bank. Partner commission is a separate invoice, paid by Accounts after approval."
-            : "This file is still with the bank. Mark sanction, disbursement, or rejection on Submissions."}
-        {active.counted ? "" : " Accounts has not booked the lender payout on this file yet."}
-      </p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="text-xs font-semibold text-[#5c4d72]">Bank stage
+          <select className="mt-1 h-10 w-full rounded-md border border-input bg-white px-2 text-sm" value={active.flag === "cancelled" ? "cancelled" : active.stage} onChange={(event) => {
+            const value = event.target.value;
+            if (value === "cancelled") edit({ flag: "cancelled" });
+            else edit({ flag: "", stage: value });
+          }}>
+            <option value="submitted">Submitted</option>
+            <option value="logged_in">Logged in</option>
+            <option value="sanctioned">Sanctioned</option>
+            <option value="disbursed">Disbursed</option>
+            <option value="cancelled">Rejected / cancelled</option>
+          </select>
+        </label>
+        <Field label="Sanctioned amount" type="number" value={String(active.sanctioned_amount || "")} onChange={(value) => edit({ sanctioned_amount: Number(value) })} />
+        <Field label="Bank" value={active.bank_name || ""} onChange={(bank_name) => edit({ bank_name })} />
+        <Field label="Application number" value={active.application_no || ""} onChange={(application_no) => edit({ application_no })} />
+        <Field label="LAN" value={active.lan || ""} onChange={(lan) => edit({ lan })} />
+        <Field label="Bank officer" value={active.bank_rm || ""} onChange={(bank_rm) => edit({ bank_rm })} />
+        <Field label="Sanction date" type="date" value={(active.expected_sanction_on || "").slice(0, 10)} onChange={(expected_sanction_on) => edit({ expected_sanction_on })} />
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button disabled={saving} onClick={onSave}>{saving ? "Saving…" : "Save bank update"}</Button>
+        <label className="inline-flex h-9 cursor-pointer items-center rounded-md border border-[#d8ecdd] bg-white px-3 text-sm font-semibold text-[#390A5D]">
+          {active.sanction_letter_name ? "Replace sanction letter" : "Upload sanction letter"}
+          <input type="file" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void sendPaper(active.id, "sanction_letter", file, onUploaded); }} />
+        </label>
+      </div>
+      <p className="text-sm text-[#5c4d72]">This records what the bank decided. The customer does not get an email. Loan money still comes from the bank. Partner commission stays with Accounts.</p>
     </section>
   );
 }
