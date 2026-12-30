@@ -1946,4 +1946,21 @@ export async function getPerformance(period: "month" | "quarter" | "year"): Prom
   return request(`/api/performance?period=${period}`);
 }
 
+export type RudraOverviewPayload = {
+  phase: number;
+  name: string;
+  status: string;
+  autonomous: boolean;
+  live_business_data: boolean;
+  viewer: { role: string; name: string };
+  modules: { id: string; title: string; path: string; status: string }[];
+  channels: { id: string; title: string; owner: string; note: string }[];
+  metrics: { connected: boolean; note: string };
+  approvals_pending: number;
+};
+
+export async function getRudraOverview(): Promise<RudraOverviewPayload> {
+  return request("/api/rudra/overview");
+}
+
 export { API_URL };

@@ -194,6 +194,7 @@ const EXTRA_ROUTE_RULES: { prefix: string; roles: AppRole[] }[] = [
   { prefix: "/dashboard/profile", roles: ["ceo", "super_admin", "admin", "dsa", "affiliate", "caller", "coordinator", "lender", "customer"] },
   { prefix: "/dashboard/marketing/", roles: ["ceo", "super_admin", "admin", "dsa", "affiliate"] },
   { prefix: "/dashboard/hrms/", roles: ["ceo", "super_admin", "admin", "coordinator"] },
+  { prefix: "/dashboard/rudra", roles: ADMIN_ROLES },
 ];
 
 export function isPlatformAdmin(role: AppRole | null): boolean {
@@ -255,6 +256,7 @@ export function canAccessPath(role: AppRole | null, pathname: string, financeLev
   if (opsDesk(role, level, department)) return pathAllowed(path, opsUrls());
   if (isTeamLeader(role, level, department, grade)) return pathAllowed(path, teamLeadUrls());
   if (role === "caller") return pathAllowed(path, callerUrls());
+  if (path === "/dashboard/rudra" || path.startsWith("/dashboard/rudra/")) return isPlatformAdmin(role);
   if (level && (pathname === "/dashboard/invoice-approvals" || pathname.startsWith("/dashboard/invoice-approvals/"))) return true;
   if ((level === "accounts" || level === "business_head") && (pathname === "/dashboard/admin/payouts" || pathname.startsWith("/dashboard/admin/payouts/"))) return true;
 

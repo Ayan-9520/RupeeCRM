@@ -8,9 +8,11 @@ import {
   UserCog, KanbanSquare, Building, BriefcaseBusiness, CreditCard, Banknote, ListPlus,
   Palette, Image as ImageIcon, Award, UserCheck, Trophy, Percent, Cog, Globe, Network, Database, SlidersHorizontal,
   Home, Target, FolderKanban, IndianRupee, Rocket, ShieldCheck, UserCircle, MessagesSquare, ScrollText, Receipt, Calculator,
+  BrainCircuit, LayoutGrid, PhoneCall, FileCheck, Handshake, UserPlus, Share2, ChartColumn, BadgeCheck, Unplug,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
-import { getNavForRole, getRoleLabel, type NavItem } from "@/lib/role-access";
+import { getNavForRole, getRoleLabel, isPlatformAdmin, type NavItem } from "@/lib/role-access";
+import { isRudraPath, RUDRA_MODULES } from "@/lib/rudra";
 
 type IconType = React.ComponentType<{ className?: string }>;
 
@@ -62,7 +64,21 @@ const ICONS: Record<string, IconType> = {
   "/dashboard/admin/control": SlidersHorizontal,
 };
 
-type SectionId = "home" | "leads" | "cases" | "money" | "growth" | "learn" | "admin";
+type SectionId = "home" | "leads" | "cases" | "money" | "growth" | "learn" | "admin" | "rudra";
+
+const RUDRA_ICONS: Record<string, IconType> = {
+  overview: LayoutGrid,
+  "direct-business": Target,
+  telecalling: PhoneCall,
+  verification: FileCheck,
+  "partner-growth": Handshake,
+  onboarding: UserPlus,
+  campaigns: Megaphone,
+  marketing: Share2,
+  analytics: ChartColumn,
+  approvals: BadgeCheck,
+  settings: Unplug,
+};
 
 const SECTIONS: { id: SectionId; label: string; title: string; icon: IconType }[] = [
   { id: "home", label: "Home", title: "Home", icon: Home },
@@ -122,6 +138,8 @@ export function AppSidebar() {
   const { role, signOut, user } = useAuth();
 
   const items = getNavForRole(role, user?.finance_level, user?.department, user?.sales_grade);
+  const showRudra = isPlatformAdmin(role);
+  const onRudra = showRudra && isRudraPath(location.pathname);
 
   const isActive = (path: string) =>
     path === "/dashboard" ? location.pathname === path : location.pathname.startsWith(path);
@@ -131,11 +149,13 @@ export function AppSidebar() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [items.length, location.pathname],
   );
-  const routeSection: SectionId | null = activeItem
-    ? sectionOf(activeItem)
-    : location.pathname.startsWith("/dashboard/customer")
-      ? "leads"
-      : null;
+  const routeSection: SectionId | null = onRudra
+    ? "rudra"
+    : activeItem
+      ? sectionOf(activeItem)
+      : location.pathname.startsWith("/dashboard/customer")
+        ? "leads"
+        : null;
   const [selected, setSelected] = useState<SectionId>(routeSection ?? "home");
 
   useEffect(() => {
@@ -146,10 +166,15 @@ export function AppSidebar() {
     (s) => s.items.length > 0,
   );
   const current = sections.find((s) => s.id === selected) ?? sections[0];
+  const rudraOpen = selected === "rudra" && showRudra;
 
   const onRail = (id: SectionId) => {
     setSelected(id);
     if (state === "collapsed" && !isMobile) setOpen(true);
+    if (id === "rudra") {
+      if (!isMobile && !onRudra) void navigate({ to: "/dashboard/rudra" });
+      return;
+    }
     const section = sections.find((s) => s.id === id);
     if (!isMobile && section && id !== routeSection && section.items[0]) {
       void navigate({ to: section.items[0].url });
@@ -175,7 +200,7 @@ export function AppSidebar() {
           <nav className="flex w-full flex-1 flex-col gap-1 overflow-y-auto px-1.5">
             {sections.map((s) => {
               const Icon = s.icon;
-              const active = current?.id === s.id;
+              const active = !rudraOpen && current?.id === s.id;
               return (
                 <button key={s.id} type="button" onClick={() => onRail(s.id)} className={railBtn(active)} title={s.title}>
                   <Icon className="size-5" />
@@ -183,6 +208,12 @@ export function AppSidebar() {
                 </button>
               );
             })}
+            {showRudra ? (
+              <button type="button" onClick={() => onRail("rudra")} className={railBtn(rudraOpen || onRudra)} title="RUDRA AI">
+                <BrainCircuit className="size-5" />
+                <span className="leading-none">RUDRA</span>
+              </button>
+            ) : null}
           </nav>
           <div className="flex w-full flex-col gap-1 px-1.5 pt-2">
             <Link
@@ -201,32 +232,53 @@ export function AppSidebar() {
           </div>
         </div>
 
-        {!collapsed && current ? (
+        {!collapsed && (rudraOpen || current) ? (
           <div className="flex min-w-0 flex-1 flex-col bg-[#F7FAF8]">
             <div className="px-4 pb-2 pt-4">
-              <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#10662A]">RupeeDial</div>
-              <div className="mt-0.5 text-base font-bold text-[#390A5D]">{current.title}</div>
+              <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#10662A]">{rudraOpen ? "RUDRA AI" : "RupeeDial"}</div>
+              <div className="mt-0.5 text-base font-bold text-[#390A5D]">{rudraOpen ? "Independent desk" : current?.title}</div>
             </div>
             <nav className="flex-1 space-y-0.5 overflow-y-auto px-2.5 pb-3">
-              {current.items.map((item) => {
-                const Icon = ICONS[item.url] ?? LayoutDashboard;
-                const active = activeItem?.url === item.url;
-                return (
-                  <Link
-                    key={item.url}
-                    to={item.url}
-                    onClick={() => isMobile && setOpenMobile(false)}
-                    className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13.5px] transition-colors ${
-                      active
-                        ? "bg-white font-semibold text-[#10662A] shadow-[0_2px_10px_rgba(16,102,42,0.08)] ring-1 ring-[#d8ecdd]"
-                        : "font-medium text-[#3d3550] hover:bg-white hover:text-[#10662A]"
-                    }`}
-                  >
-                    <Icon className={`size-[18px] shrink-0 ${active ? "text-[#10662A]" : "text-[#7a7190]"}`} />
-                    <span className="truncate">{item.title}</span>
-                  </Link>
-                );
-              })}
+              {rudraOpen
+                ? RUDRA_MODULES.map((item) => {
+                    const Icon = RUDRA_ICONS[item.id] ?? LayoutDashboard;
+                    const active = item.path === "/dashboard/rudra" ? location.pathname === item.path : location.pathname === item.path;
+                    return (
+                      <Link
+                        key={item.id}
+                        to={item.id === "overview" ? "/dashboard/rudra" : "/dashboard/rudra/$slug"}
+                        params={item.id === "overview" ? undefined : { slug: item.id }}
+                        onClick={() => isMobile && setOpenMobile(false)}
+                        className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13.5px] transition-colors ${
+                          active
+                            ? "bg-white font-semibold text-[#10662A] shadow-[0_2px_10px_rgba(16,102,42,0.08)] ring-1 ring-[#d8ecdd]"
+                            : "font-medium text-[#3d3550] hover:bg-white hover:text-[#10662A]"
+                        }`}
+                      >
+                        <Icon className={`size-[18px] shrink-0 ${active ? "text-[#10662A]" : "text-[#7a7190]"}`} />
+                        <span className="truncate">{item.title}</span>
+                      </Link>
+                    );
+                  })
+                : current?.items.map((item) => {
+                    const Icon = ICONS[item.url] ?? LayoutDashboard;
+                    const active = activeItem?.url === item.url;
+                    return (
+                      <Link
+                        key={item.url}
+                        to={item.url}
+                        onClick={() => isMobile && setOpenMobile(false)}
+                        className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13.5px] transition-colors ${
+                          active
+                            ? "bg-white font-semibold text-[#10662A] shadow-[0_2px_10px_rgba(16,102,42,0.08)] ring-1 ring-[#d8ecdd]"
+                            : "font-medium text-[#3d3550] hover:bg-white hover:text-[#10662A]"
+                        }`}
+                      >
+                        <Icon className={`size-[18px] shrink-0 ${active ? "text-[#10662A]" : "text-[#7a7190]"}`} />
+                        <span className="truncate">{item.title}</span>
+                      </Link>
+                    );
+                  })}
             </nav>
             {user ? (
               <div className="border-t border-[#e3ece6] px-4 py-3">

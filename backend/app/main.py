@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import (
     admin_overview,
+    rudra,
     automation_rules,
     admin_trust,
     assistant,
@@ -101,6 +102,7 @@ app.include_router(learn.router)
 app.include_router(loan_cases.router)
 app.include_router(los_books.router)
 app.include_router(admin_overview.router)
+app.include_router(rudra.router)
 app.include_router(leaderboard.router)
 app.include_router(automation_rules.router)
 
