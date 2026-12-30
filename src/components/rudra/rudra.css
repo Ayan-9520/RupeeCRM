@@ -1,0 +1,42 @@
+.rudra-orb {
+  position: relative;
+  width: 3.25rem;
+  height: 3.25rem;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 30%, #e8f7ec, #1f8a3d 42%, #0d4f20 78%);
+  box-shadow: 0 0 0 6px rgba(232, 247, 236, 0.18), 0 0 24px rgba(16, 102, 42, 0.45);
+}
+
+.rudra-orb::after {
+  content: "";
+  position: absolute;
+  inset: 0.7rem;
+  border-radius: 999px;
+  background: #f5fcf7;
+  opacity: 0.9;
+}
+
+.rudra-pulse {
+  animation: rudra-pulse 2.4s ease-in-out infinite;
+}
+
+.rudra-fade {
+  animation: rudra-fade 280ms ease-out;
+}
+
+@keyframes rudra-pulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 6px rgba(232, 247, 236, 0.18), 0 0 18px rgba(16, 102, 42, 0.35); }
+  50% { transform: scale(1.04); box-shadow: 0 0 0 10px rgba(232, 247, 236, 0.12), 0 0 28px rgba(16, 102, 42, 0.55); }
+}
+
+@keyframes rudra-fade {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rudra-pulse,
+  .rudra-fade {
+    animation: none;
+  }
+}

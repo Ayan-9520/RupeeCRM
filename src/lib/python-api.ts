@@ -1946,21 +1946,87 @@ export async function getPerformance(period: "month" | "quarter" | "year"): Prom
   return request(`/api/performance?period=${period}`);
 }
 
+export type RudraTask = {
+  id: string;
+  command_text: string;
+  intent: string;
+  agent_id: string;
+  channel: string;
+  status: string;
+  requires_approval: boolean;
+  approval_id: string | null;
+  result: Record<string, unknown>;
+  error: string | null;
+};
+
+export type RudraApproval = {
+  id: string;
+  task_id: string | null;
+  action_type: string;
+  title: string;
+  status: string;
+  reason: string | null;
+};
+
 export type RudraOverviewPayload = {
   phase: number;
   name: string;
   status: string;
+  mode: string;
+  paused: boolean;
   autonomous: boolean;
+  simulation: boolean;
   live_business_data: boolean;
+  external_actions_enabled: boolean;
   viewer: { role: string; name: string };
   modules: { id: string; title: string; path: string; status: string }[];
-  channels: { id: string; title: string; owner: string; note: string }[];
-  metrics: { connected: boolean; note: string };
+  channels: { id: string; title: string; owner: string; note: string; cases?: number; disbursed_amount?: number }[];
+  metrics: {
+    connected: boolean;
+    note: string;
+    total_leads?: number;
+    qualified_leads?: number;
+    qualified_basis?: string;
+    calls_completed?: number;
+    active_cases?: number;
+    logins?: number;
+    disbursements?: number;
+    pending_documents?: number;
+    commission_revenue?: number;
+    dsa_payouts?: number;
+    retained_revenue?: number;
+  };
   approvals_pending: number;
+  agents: { id: string; title: string; status: string; progress: number }[];
+  activity: { id: string; action: string; created_at: string | null }[];
 };
 
 export async function getRudraOverview(): Promise<RudraOverviewPayload> {
   return request("/api/rudra/overview");
+}
+
+export async function postRudraCommand(command: string): Promise<RudraTask> {
+  return request("/api/rudra/commands", { method: "POST", body: JSON.stringify({ command }) });
+}
+
+export async function getRudraApprovals(): Promise<{ approvals: RudraApproval[] }> {
+  return request("/api/rudra/approvals");
+}
+
+export async function decideRudraApproval(id: string, decision: string, reason: string): Promise<RudraApproval> {
+  return request(`/api/rudra/approvals/${id}`, { method: "POST", body: JSON.stringify({ decision, reason }) });
+}
+
+export async function getRudraSettings(): Promise<{ mode: string; paused: boolean }> {
+  return request("/api/rudra/settings");
+}
+
+export async function saveRudraSettings(body: { mode?: string; paused?: boolean }): Promise<{ mode: string; paused: boolean }> {
+  return request("/api/rudra/settings", { method: "POST", body: JSON.stringify(body) });
+}
+
+export async function getRudraFinance(): Promise<Record<string, unknown>> {
+  return request("/api/rudra/finance");
 }
 
 export { API_URL };

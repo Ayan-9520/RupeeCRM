@@ -1,5 +1,8 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
+import { RudraAnalytics } from "@/components/rudra/RudraAnalytics";
+import { RudraApprovals } from "@/components/rudra/RudraApprovals";
 import { RudraModulePlaceholder } from "@/components/rudra/RudraModulePlaceholder";
+import { RudraSettings } from "@/components/rudra/RudraSettings";
 import { rudraModuleBySlug } from "@/lib/rudra";
 
 export const Route = createFileRoute("/dashboard/rudra/$slug")({
@@ -16,5 +19,8 @@ export const Route = createFileRoute("/dashboard/rudra/$slug")({
 
 function RudraModulePage() {
   const { module } = Route.useLoaderData();
+  if (module.id === "approvals") return <RudraApprovals />;
+  if (module.id === "settings") return <RudraSettings />;
+  if (module.id === "analytics") return <RudraAnalytics />;
   return <RudraModulePlaceholder module={module} />;
 }

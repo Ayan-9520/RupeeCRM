@@ -1,4 +1,4 @@
-export type RudraModuleStatus = "ready" | "not_started";
+export type RudraModuleStatus = "ready" | "not_started" | "live";
 
 export type RudraModule = {
   id: string;
@@ -69,21 +69,21 @@ export const RUDRA_MODULES: RudraModule[] = [
     id: "analytics",
     title: "Analytics & Reports",
     path: "/dashboard/rudra/analytics",
-    status: "not_started",
+    status: "ready",
     summary: "Channel-wise analytics and business intelligence.",
   },
   {
     id: "approvals",
     title: "Approval Centre",
     path: "/dashboard/rudra/approvals",
-    status: "not_started",
+    status: "ready",
     summary: "Human approval for restricted actions.",
   },
   {
     id: "settings",
     title: "Settings & Integrations",
     path: "/dashboard/rudra/settings",
-    status: "not_started",
+    status: "ready",
     summary: "RUDRA configuration and future integrations.",
   },
 ];

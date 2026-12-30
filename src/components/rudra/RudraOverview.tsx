@@ -1,127 +1,162 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ShieldCheck } from "lucide-react";
 import { getRudraOverview, type RudraOverviewPayload } from "@/lib/python-api";
-import { RUDRA_AGENTS, RUDRA_CHANNELS, RUDRA_MODULES } from "@/lib/rudra";
+import { RUDRA_AGENTS } from "@/lib/rudra";
+import { RudraCommandBox } from "@/components/rudra/RudraCommandBox";
 
-const METRIC_LABELS = [
-  "Total leads",
-  "Qualified leads",
-  "Calls completed",
-  "Active cases",
-  "Logins",
-  "Disbursements",
-];
+function useCount(value: number | null) {
+  const [shown, setShown] = useState(0);
+  useEffect(() => {
+    if (value == null) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce) {
+      setShown(value);
+      return;
+    }
+    const start = performance.now();
+    let frame = 0;
+    const tick = (now: number) => {
+      const progress = Math.min(1, (now - start) / 700);
+      setShown(Math.round(value * progress));
+      if (progress < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [value]);
+  return shown;
+}
+
+function MetricCard({ label, value, note }: { label: string; value: number | null; note: string }) {
+  const shown = useCount(value);
+  return (
+    <article className="rudra-fade rounded-2xl border border-[#d8ecdd] bg-white p-4">
+      <p className="text-xs font-semibold text-[#5c4d72]">{label}</p>
+      <p className="mt-2 font-display text-2xl font-bold text-[#390A5D]">{value == null ? "—" : shown.toLocaleString("en-IN")}</p>
+      <p className="mt-1 text-[11px] text-[#7a7190]">{note}</p>
+    </article>
+  );
+}
 
 export function RudraOverview() {
   const [payload, setPayload] = useState<RudraOverviewPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
+  const load = () => {
+    setLoading(true);
     getRudraOverview()
       .then(setPayload)
-      .catch((err: Error) => setError(err.message));
+      .catch((err: Error) => setError(err.message))
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    load();
   }, []);
+
+  if (loading) {
+    return (
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {Array.from({ length: 8 }).map((_, index) => (
+          <div key={index} className="h-24 animate-pulse rounded-2xl bg-white" />
+        ))}
+      </div>
+    );
+  }
+
+  const metrics = payload?.metrics;
+  const connected = Boolean(metrics?.connected);
 
   return (
     <div className="space-y-5">
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
-        {METRIC_LABELS.map((label) => (
-          <article key={label} className="rounded-2xl border border-[#d8ecdd] bg-white p-4">
-            <p className="text-xs font-semibold text-[#5c4d72]">{label}</p>
-            <p className="mt-2 font-display text-2xl font-bold text-[#390A5D]">—</p>
-            <p className="mt-1 text-[11px] text-[#7a7190]">Not connected</p>
-          </article>
-        ))}
+      {payload?.simulation ? (
+        <p className="rounded-xl border border-[#d8ecdd] bg-[#E8F7EC] px-3 py-2 text-sm font-semibold text-[#10662A]">Simulation mode is on. Activity below is labelled and no external action runs.</p>
+      ) : null}
+      {payload?.paused ? (
+        <p className="rounded-xl border border-[#d8ecdd] bg-white px-3 py-2 text-sm font-semibold text-[#390A5D]">Emergency pause is on. New execution is stopped.</p>
+      ) : null}
+      {error ? <p className="text-sm text-amber-700">{error}</p> : null}
+
+      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <MetricCard label="Total leads" value={connected ? metrics?.total_leads ?? 0 : null} note={connected ? "Live CRM" : "Unavailable"} />
+        <MetricCard label="Qualified leads" value={connected ? metrics?.qualified_leads ?? 0 : null} note={metrics?.qualified_basis || "Unavailable"} />
+        <MetricCard label="Calls completed" value={connected ? metrics?.calls_completed ?? 0 : null} note="Purchases with a call disposition" />
+        <MetricCard label="Active cases" value={connected ? metrics?.active_cases ?? 0 : null} note="Open loan cases" />
+        <MetricCard label="Logins" value={connected ? metrics?.logins ?? 0 : null} note="Logged in or later" />
+        <MetricCard label="Disbursements" value={connected ? metrics?.disbursements ?? 0 : null} note="Disbursed or later" />
+        <MetricCard label="Commission collected" value={connected ? Math.round(metrics?.commission_revenue ?? 0) : null} note="Collected case amounts" />
+        <MetricCard label="Pending documents" value={connected ? metrics?.pending_documents ?? 0 : null} note="Pending, rejected or missing" />
       </section>
 
       <section className="grid gap-3 lg:grid-cols-3">
-        {RUDRA_CHANNELS.map((channel) => (
+        {(payload?.channels ?? []).map((channel) => (
           <article key={channel.id} className="rounded-2xl border border-[#d8ecdd] bg-white p-4">
             <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#10662A]">Business channel</p>
             <h2 className="mt-1 font-semibold text-[#390A5D]">{channel.title}</h2>
             <p className="mt-1 text-sm text-[#5c4d72]">{channel.owner}</p>
-            <p className="mt-2 text-sm leading-6 text-[#5c4d72]">{channel.note}</p>
-            <p className="mt-3 text-xs font-semibold text-[#10662A]">Reporting stays separate · Not Started</p>
+            <p className="mt-2 text-sm text-[#390A5D]">{channel.cases ?? 0} cases · ₹{Math.round(channel.disbursed_amount ?? 0).toLocaleString("en-IN")}</p>
+            <p className="mt-2 text-xs leading-5 text-[#5c4d72]">{channel.note}</p>
           </article>
         ))}
       </section>
 
       <div className="grid gap-4 xl:grid-cols-[1.1fr_0.9fr]">
         <section className="rounded-2xl border border-[#d8ecdd] bg-white p-4">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="font-semibold text-[#390A5D]">AI agents</h2>
-            <span className="rounded-full bg-[#f5fcf7] px-2 py-0.5 text-[11px] font-semibold text-[#5c4d72]">Not Started</span>
-          </div>
+          <h2 className="font-semibold text-[#390A5D]">AI agents</h2>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
-            {RUDRA_AGENTS.map((agent) => (
-              <div key={agent.id} className="rounded-xl border border-[#e3ece6] bg-[#f7faf8] px-3 py-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-sm font-semibold text-[#390A5D]">{agent.title}</p>
-                  <span className="text-[10px] font-bold uppercase tracking-wide text-[#7a7190]">Not Started</span>
+            {(payload?.agents ?? []).map((agent) => {
+              const copy = RUDRA_AGENTS.find((item) => item.id === agent.id);
+              return (
+                <div key={agent.id} className="rounded-xl border border-[#e3ece6] bg-[#f7faf8] px-3 py-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-sm font-semibold text-[#390A5D]">{agent.title}</p>
+                    <span className="text-[10px] font-bold uppercase tracking-wide text-[#10662A]">{agent.status}</span>
+                  </div>
+                  <p className="mt-1 text-xs leading-5 text-[#5c4d72]">{copy?.work}</p>
+                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#e3ece6]">
+                    <div className="h-full bg-[#10662A]" style={{ width: `${agent.progress ?? 0}%` }} />
+                  </div>
                 </div>
-                <p className="mt-1 text-xs leading-5 text-[#5c4d72]">{agent.work}</p>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </section>
 
         <div className="space-y-4">
           <section className="rounded-2xl border border-[#d8ecdd] bg-white p-4">
             <h2 className="font-semibold text-[#390A5D]">Approval Centre</h2>
-            <p className="mt-2 text-sm text-[#5c4d72]">No approvals yet. Restricted actions will wait here for a human decision.</p>
-            <Link to="/dashboard/rudra/approvals" className="mt-3 inline-flex text-sm font-semibold text-[#10662A]">
+            <p className="mt-2 text-sm text-[#5c4d72]">{payload?.approvals_pending ?? 0} pending. Restricted actions wait for a backend decision.</p>
+            <Link to="/dashboard/rudra/$slug" params={{ slug: "approvals" }} className="mt-3 inline-flex text-sm font-semibold text-[#10662A]">
               Open Approval Centre
             </Link>
           </section>
           <section className="rounded-2xl border border-[#d8ecdd] bg-white p-4">
             <h2 className="font-semibold text-[#390A5D]">Activity</h2>
-            <p className="mt-2 text-sm text-[#5c4d72]">No RUDRA activity yet. Live CRM events stay on their current desks.</p>
-          </section>
-          <section className="rounded-2xl border border-[#d8ecdd] bg-white p-4">
-            <div className="flex items-start gap-2">
-              <ShieldCheck className="mt-0.5 size-4 text-[#10662A]" />
-              <div>
-                <h2 className="font-semibold text-[#390A5D]">Access</h2>
-                <p className="mt-1 text-sm text-[#5c4d72]">
-                  Admin, CEO and Super Admin only. Existing lead, case, invoice and payout screens are unchanged.
+            <div className="mt-2 space-y-2">
+              {(payload?.activity ?? []).length === 0 ? <p className="text-sm text-[#5c4d72]">No RUDRA activity yet.</p> : null}
+              {(payload?.activity ?? []).map((event) => (
+                <p key={event.id} className="text-xs text-[#5c4d72]">
+                  {event.action.replaceAll("_", " ")}
+                  {event.created_at ? ` · ${new Date(event.created_at).toLocaleString("en-IN")}` : ""}
                 </p>
-                {payload ? (
-                  <p className="mt-2 text-xs text-[#7a7190]">Shell confirmed for {payload.viewer.role.replace("_", " ")}.</p>
-                ) : null}
-                {error ? <p className="mt-2 text-xs text-amber-700">{error}</p> : null}
-              </div>
+              ))}
             </div>
           </section>
         </div>
       </div>
 
       <section className="rounded-2xl border border-[#d8ecdd] bg-white p-4">
-        <h2 className="font-semibold text-[#390A5D]">Modules</h2>
-        <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {RUDRA_MODULES.filter((item) => item.id !== "overview").map((item) => (
-            <Link
-              key={item.id}
-              to="/dashboard/rudra/$slug"
-              params={{ slug: item.id }}
-              className="rounded-2xl border border-[#e3ece6] bg-[#f7faf8] p-4 hover:bg-white"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="font-semibold text-[#390A5D]">{item.title}</h3>
-                <span className="text-[10px] font-bold uppercase tracking-wide text-[#7a7190]">Not Started</span>
-              </div>
-              <p className="mt-1 text-sm text-[#5c4d72]">{item.summary}</p>
-            </Link>
+        <h2 className="font-semibold text-[#390A5D]">Workflow</h2>
+        <div className="mt-3 grid gap-2 md:grid-cols-4">
+          {["Command", "Task", "Approval if restricted", "Internal result"].map((step, index) => (
+            <div key={step} className="rounded-xl border border-[#e3ece6] bg-[#f7faf8] px-3 py-2 text-sm text-[#390A5D]">
+              {index + 1}. {step}
+            </div>
           ))}
         </div>
       </section>
 
-      <section className="rounded-2xl border border-[#d8ecdd] bg-[#0D4F20] p-4 text-white">
-        <p className="text-sm font-semibold">Ask RUDRA</p>
-        <p className="mt-1 text-sm text-[#d8ecdd]">
-          Command execution is off in Phase 1. Later phases will take a typed instruction and still ask for approval before any restricted action.
-        </p>
-      </section>
+      <RudraCommandBox onDone={() => load()} />
     </div>
   );
 }
