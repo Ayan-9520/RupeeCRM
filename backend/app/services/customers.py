@@ -75,6 +75,7 @@ def save_eligibility_application(db: Session, payload: dict) -> tuple[Lead, str 
         "consent": True,
         "application_status": "submitted",
         "documents": payload.get("documents") or [],
+        "ref_code": payload.get("ref_code"),
     }
     lead = create_lead_from_website_payload(
         db,

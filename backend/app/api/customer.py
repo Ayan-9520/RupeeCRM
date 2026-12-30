@@ -29,6 +29,7 @@ class EligibilityIn(BaseModel):
     emi: float | None = None
     documents: list[str] = Field(default_factory=list)
     website_lead_id: str | None = None
+    ref_code: str | None = None
 
 
 @router.post("/api/public/eligibility", dependencies=[Depends(require_public_api_key)])

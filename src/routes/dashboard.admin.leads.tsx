@@ -5,10 +5,10 @@ import { isPlatformAdmin } from "@/lib/role-access";
 import { toast } from "sonner";
 import {
   Loader2, Plus, Search, ShieldAlert, User, Phone, MapPin,
-  Banknote, IndianRupee, Tag, X, Upload,
+  Banknote, IndianRupee, Tag, X, Upload, Trash2,
 } from "lucide-react";
 import { CATEGORIES, CATEGORY_META, type ProductCategory } from "@/lib/products";
-import { createCrmLead, listCrmLeads, type CrmLead } from "@/lib/python-api";
+import { createCrmLead, deleteCrmLead, listCrmLeads, type CrmLead } from "@/lib/python-api";
 
 export const Route = createFileRoute("/dashboard/admin/leads")({
   head: () => ({ meta: [{ title: "Admin · Leads — RupeeOne" }] }),
@@ -22,6 +22,8 @@ function AdminLeadsPage() {
   const [search, setSearch] = useState("");
   const [filterCat, setFilterCat] = useState<ProductCategory | "all">("all");
   const [openForm, setOpenForm] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<CrmLead | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -39,6 +41,21 @@ function AdminLeadsPage() {
   useEffect(() => {
     void load();
   }, []);
+
+  const confirmDelete = async () => {
+    if (!pendingDelete) return;
+    setDeleting(true);
+    try {
+      await deleteCrmLead(pendingDelete.id);
+      toast.success("Lead deleted");
+      setPendingDelete(null);
+      await load();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Delete failed");
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -134,6 +151,7 @@ function AdminLeadsPage() {
                   <th className="text-left px-4 py-3">Price</th>
                   <th className="text-left px-4 py-3">Status</th>
                   <th className="text-left px-4 py-3">Created</th>
+                  <th className="text-right px-4 py-3">Action</th>
                 </tr>
               </thead>
               <tbody>
@@ -169,6 +187,15 @@ function AdminLeadsPage() {
                       <td className="px-4 py-3 text-xs text-muted-foreground">
                         {new Date(l.created_at).toLocaleDateString("en-IN")}
                       </td>
+                      <td className="px-4 py-3 text-right">
+                        <button
+                          type="button"
+                          onClick={() => setPendingDelete(l)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"
+                        >
+                          <Trash2 className="size-3.5" /> Delete
+                        </button>
+                      </td>
                     </tr>
                   );
                 })}
@@ -186,6 +213,39 @@ function AdminLeadsPage() {
             void load();
           }}
         />
+      )}
+
+      {pendingDelete && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4" onClick={() => !deleting && setPendingDelete(null)}>
+          <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <h2 className="font-display text-lg font-bold">Delete this lead?</h2>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {pendingDelete.applicant_name} will be removed from the CRM.
+              {pendingDelete.status === "sold"
+                ? " This lead is sold, so its purchase and case file will also be removed."
+                : ""}
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setPendingDelete(null)}
+                className="rounded-lg px-4 py-2 text-sm font-semibold hover:bg-secondary"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => void confirmDelete()}
+                className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+              >
+                {deleting ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
+                Delete lead
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

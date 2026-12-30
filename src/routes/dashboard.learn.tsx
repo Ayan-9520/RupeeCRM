@@ -17,10 +17,10 @@ export const Route = createFileRoute("/dashboard/learn")({
 const TOTAL_POINTS = COURSES.reduce((sum, c) => sum + c.reward_points, 0);
 const LEVELS = [
   { name: "Starter", min: 0 },
-  { name: "Bronze", min: 300 },
-  { name: "Silver", min: 800 },
-  { name: "Gold", min: 1400 },
-  { name: "Platinum", min: 2110 },
+  { name: "Bronze", min: Math.round(TOTAL_POINTS * 0.15) },
+  { name: "Silver", min: Math.round(TOTAL_POINTS * 0.4) },
+  { name: "Gold", min: Math.round(TOTAL_POINTS * 0.7) },
+  { name: "Platinum", min: TOTAL_POINTS },
 ] as const;
 
 function LearnDashboard() {

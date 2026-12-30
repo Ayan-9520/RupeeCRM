@@ -11,7 +11,7 @@ from app.db.session import get_db
 from app.models import DEFAULT_PIPELINE_STAGES, CustomerProfile, Lead, LeadPurchase, ProfileVisit, User
 from app.schemas import LeadOut
 from app.services.audit import write_audit
-from app.services.leads import mask_phone, normalize_phone
+from app.services.leads import lead_product_key, mask_phone, normalize_phone, phone_tail
 from app.services.loan_cases import sync_case_for_purchase
 from app.services.name_sync import sync_customer_name
 
@@ -238,6 +238,20 @@ def purchase_lead(
     if lead.status == "sold" and user.role != "admin":
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Lead no longer available")
 
+    tail = phone_tail(lead.full_phone)
+    product = lead_product_key(lead)
+    if len(tail) >= 10:
+        siblings = db.query(Lead).filter(Lead.full_phone.ilike(f"%{tail}"), Lead.id != lead.id).all()
+        for sibling in siblings:
+            if phone_tail(sibling.full_phone) != tail or lead_product_key(sibling) != product:
+                continue
+            already = db.query(LeadPurchase).filter(LeadPurchase.lead_id == sibling.id).first()
+            if sibling.status == "sold" or already:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="This number already has this product on file",
+                )
+
     price = float(lead.price or 0)
     # Debit account owner's wallet (seat members share the pool)
     owner = user
@@ -268,6 +282,13 @@ def purchase_lead(
     )
     lead.status = "sold"
     lead.sale_available = False
+    if len(tail) >= 10:
+        for sibling in db.query(Lead).filter(Lead.full_phone.ilike(f"%{tail}"), Lead.id != lead.id).all():
+            if phone_tail(sibling.full_phone) != tail or lead_product_key(sibling) != product:
+                continue
+            if sibling.status == "available":
+                sibling.sale_available = False
+                sibling.is_marketplace = False
     db.add(purchase)
     write_audit(
         db,

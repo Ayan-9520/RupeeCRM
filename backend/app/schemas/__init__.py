@@ -148,6 +148,7 @@ class PublicLeadOut(BaseModel):
     id: UUID
     message: str = "Lead saved to CRM"
     referred: bool = False
+    duplicate: bool = False
 
 
 class PublicPartnerIn(BaseModel):

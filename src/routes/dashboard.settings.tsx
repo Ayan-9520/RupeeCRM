@@ -2,7 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Loader2, Save, Share2, Copy, ExternalLink, KeyRound, Mail } from "lucide-react";
-import { buildReferralLink, APPLY_PRODUCTS } from "@/lib/referrals";
+import { APPLY_PRODUCTS } from "@/lib/referrals";
+import { productShareLink } from "@/lib/marketing";
 import {
   crmMe,
   getCrmUser,
@@ -92,7 +93,7 @@ function SettingsPage() {
     }
   };
 
-  const refLink = dsaId ? buildReferralLink(dsaId, productSlug) : "";
+  const refLink = dsaId ? productShareLink(productSlug, dsaId) : "";
 
   if (loading) {
     return (

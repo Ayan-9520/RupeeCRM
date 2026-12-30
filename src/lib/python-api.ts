@@ -249,6 +249,10 @@ export async function uploadCrmLeads(
   return request("/api/leads/upload", { method: "POST", body });
 }
 
+export async function deleteCrmLead(leadId: string): Promise<{ success: boolean; id: string }> {
+  return request(`/api/leads/${encodeURIComponent(leadId)}`, { method: "DELETE" });
+}
+
 export async function createCrmLead(body: {
   applicant_name: string;
   full_phone: string;
@@ -1358,6 +1362,7 @@ export type CrmQuiz = {
   points: number;
   pass_percent: number;
   questions: { index: number; question: string; options: string[] }[];
+  attempt_token: string;
   certificate: CrmCertificate | null;
 };
 
@@ -1376,10 +1381,10 @@ export async function getQuiz(slug: string): Promise<CrmQuiz> {
   return request(`/api/learn/quizzes/${encodeURIComponent(slug)}`);
 }
 
-export async function submitQuiz(slug: string, answers: number[]): Promise<CrmQuizResult> {
+export async function submitQuiz(slug: string, answers: number[], attemptToken: string): Promise<CrmQuizResult> {
   return request(`/api/learn/quizzes/${encodeURIComponent(slug)}/submit`, {
     method: "POST",
-    body: JSON.stringify({ answers }),
+    body: JSON.stringify({ answers, attempt_token: attemptToken }),
   });
 }
 

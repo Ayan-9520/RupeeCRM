@@ -20,7 +20,7 @@ const TILES = [
     icon: ImageIcon,
     kicker: "Social",
     title: "Social posts",
-    desc: "Home loan, personal loan and card pictures with your details.",
+    desc: "A post for every loan, card, insurance, and mutual fund, with your details.",
     needFull: false,
   },
   {
@@ -28,7 +28,7 @@ const TILES = [
     icon: MessageCircle,
     kicker: "Chat",
     title: "WhatsApp",
-    desc: "A message the customer opens in WhatsApp with one tap.",
+    desc: "A WhatsApp line for every product, ready to send.",
     needFull: false,
   },
   {
@@ -44,7 +44,7 @@ const TILES = [
     icon: Film,
     kicker: "Video",
     title: "Reel scripts",
-    desc: "Short lines for an offer, an intro, or a festival post.",
+    desc: "A short script for every product. No rate and no approval promise.",
     needFull: true,
   },
   {
@@ -52,7 +52,7 @@ const TILES = [
     icon: Link2,
     kicker: "Link",
     title: "Referral link",
-    desc: "Your own link so a customer applies through you.",
+    desc: "A link for every product, so the customer lands on that form.",
     needFull: false,
   },
 ] as const;

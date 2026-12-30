@@ -80,7 +80,7 @@ function QuizRunner() {
     }
     setSubmitting(true);
     try {
-      const r = await submitQuiz(slug, questions.map((_, i) => answers[i]));
+      const r = await submitQuiz(slug, questions.map((_, i) => answers[i]), quiz?.attempt_token || "");
       setResult(r);
       if (r.passed) {
         toast.success(
@@ -106,23 +106,28 @@ function QuizRunner() {
     setAnswers({});
     setCurrent(0);
     setResult(null);
+    setLoading(true);
+    getQuiz(slug)
+      .then((q) => setQuiz(q))
+      .catch((e: Error) => toast.error(e.message || "Could not load quiz"))
+      .finally(() => setLoading(false));
   };
 
   if (authLoading || loading) {
     return (
-      <div className="min-h-screen grid place-items-center bg-background">
-        <Loader2 className="size-8 animate-spin text-accent" />
+      <div className="min-h-screen grid place-items-center bg-[#f5fcf7]">
+        <Loader2 className="size-8 animate-spin text-[#10662A]" />
       </div>
     );
   }
 
   if (totalQ === 0) {
     return (
-      <div className="min-h-screen grid place-items-center bg-background p-8 text-center">
+      <div className="min-h-screen grid place-items-center bg-[#f5fcf7] p-8 text-center">
         <div>
-          <h1 className="font-display text-2xl font-bold">Quiz not available</h1>
-          <p className="text-muted-foreground mt-2">We could not load questions for this course. Please try again in a moment.</p>
-          <Link to="/dashboard/learn" className="inline-flex items-center gap-2 mt-6 px-5 py-2.5 rounded-full bg-foreground text-background font-medium">
+          <h1 className="font-display text-2xl font-bold text-[#390A5D]">Quiz not available</h1>
+          <p className="text-[#5c4d72] mt-2">We could not load questions for this course. Please try again in a moment.</p>
+          <Link to="/dashboard/learn" className="inline-flex items-center gap-2 mt-6 px-5 py-2.5 rounded-full bg-[#10662A] text-white font-medium">
             <ArrowLeft className="size-4" /> Back to academy
           </Link>
         </div>
@@ -132,9 +137,9 @@ function QuizRunner() {
 
   if (result) {
     return (
-      <div className="min-h-screen bg-background text-foreground py-10 px-5">
+      <div className="min-h-screen bg-[#f5fcf7] text-[#14281c] py-10 px-5">
         <div className="max-w-3xl mx-auto">
-          <Link to="/dashboard/learn" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-smooth">
+          <Link to="/dashboard/learn" className="inline-flex items-center gap-2 text-sm text-[#5c4d72] hover:text-[#10662A] transition-smooth">
             <ArrowLeft className="size-4" /> Back to academy
           </Link>
 
@@ -150,10 +155,10 @@ function QuizRunner() {
             ) : (
               <RotateCcw className="size-14 mx-auto text-amber-600 dark:text-amber-400" strokeWidth={2.5} />
             )}
-            <h1 className="mt-4 font-display text-3xl lg:text-4xl font-bold">
+            <h1 className="mt-4 font-display text-3xl lg:text-4xl font-bold text-[#390A5D]">
               {result.passed ? "Certified!" : "Almost there"}
             </h1>
-            <p className="mt-2 text-muted-foreground">
+            <p className="mt-2 text-[#5c4d72]">
               {result.passed
                 ? `You scored ${result.score_percent}% on ${course.title}.`
                 : `You scored ${result.score_percent}%. You need ${result.pass_percent}% to earn the badge.`}
@@ -170,7 +175,7 @@ function QuizRunner() {
                 {result.certificate && (
                   <button
                     onClick={() => downloadCertificate(result.certificate!)}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-foreground text-background font-semibold hover:scale-[1.02] transition-smooth"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#10662A] text-white font-semibold hover:scale-[1.02] transition-smooth"
                   >
                     <Download className="size-4" /> Download certificate
                   </button>
@@ -188,7 +193,7 @@ function QuizRunner() {
               <div className="mt-7 flex flex-wrap gap-3 justify-center">
                 <button
                   onClick={handleRetry}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-foreground text-background font-semibold hover:scale-[1.02] transition-smooth"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#10662A] text-white font-semibold hover:scale-[1.02] transition-smooth"
                 >
                   <RotateCcw className="size-4" /> Retry quiz
                 </button>
@@ -200,7 +205,7 @@ function QuizRunner() {
           </div>
 
           <div className="mt-8">
-            <h2 className="font-display text-xl font-bold">Review answers</h2>
+            <h2 className="font-display text-xl font-bold text-[#390A5D]">Review answers</h2>
             <div className="mt-4 space-y-3">
               {result.review.map((q, i) => {
                 const correct = q.your_index === q.correct_index;
@@ -261,9 +266,9 @@ function QuizRunner() {
   const selected = answers[current];
 
   return (
-    <div className="min-h-screen bg-background text-foreground py-10 px-5">
+    <div className="min-h-screen bg-[#f5fcf7] text-[#14281c] py-10 px-5">
       <div className="max-w-3xl mx-auto">
-        <Link to="/dashboard/learn/$slug" params={{ slug }} className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-smooth">
+        <Link to="/dashboard/learn/$slug" params={{ slug }} className="inline-flex items-center gap-2 text-sm text-[#5c4d72] hover:text-[#10662A] transition-smooth">
           <ArrowLeft className="size-4" /> {course.title}
         </Link>
 
@@ -281,34 +286,34 @@ function QuizRunner() {
           </div>
         )}
 
-        <div className="mt-6 rounded-3xl bg-gradient-to-br from-accent/15 via-accent/5 to-background border border-border p-6 lg:p-8">
-          <div className="flex items-center gap-2 text-accent">
+        <div className="mt-6 rounded-3xl bg-gradient-to-br from-[#E8F7EC] via-white to-[#F4F0FA] border border-[#d8ecdd] p-6 lg:p-8">
+          <div className="flex items-center gap-2 text-[#10662A]">
             <Sparkles className="size-4" />
             <span className="text-xs font-semibold uppercase tracking-wider">Final quiz</span>
           </div>
-          <h1 className="mt-2 font-display text-2xl lg:text-3xl font-bold">{course.title}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <h1 className="mt-2 font-display text-2xl lg:text-3xl font-bold text-[#390A5D]">{course.title}</h1>
+          <p className="mt-1 text-sm text-[#5c4d72]">
             {totalQ} questions · Pass with ≥ {passPercent}% · Earn the {quiz?.badge ?? course.badge} badge and {quiz?.points ?? course.reward_points} points
           </p>
 
           <div className="mt-5">
-            <div className="flex justify-between text-xs text-muted-foreground mb-1.5">
+            <div className="flex justify-between text-xs text-[#5c4d72] mb-1.5">
               <span>Progress</span>
               <span>
                 {answeredCount} of {totalQ} answered
               </span>
             </div>
-            <div className="h-2 rounded-full bg-muted overflow-hidden">
-              <div className="h-full bg-mint-gradient transition-all" style={{ width: `${progressPct}%` }} />
+            <div className="h-2 rounded-full bg-[#E8F7EC] overflow-hidden">
+              <div className="h-full bg-[#10662A] transition-all" style={{ width: `${progressPct}%` }} />
             </div>
           </div>
         </div>
 
-        <div className="mt-6 rounded-3xl bg-card border border-border p-6 lg:p-8 shadow-card">
-          <div className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">
+        <div className="mt-6 rounded-3xl bg-white border border-[#d8ecdd] p-6 lg:p-8 shadow-[0_4px_20px_rgba(16,102,42,0.06)]">
+          <div className="text-xs uppercase tracking-wider text-[#5c4d72] font-semibold">
             Question {current + 1} of {totalQ}
           </div>
-          <h2 className="mt-2 font-display text-xl lg:text-2xl font-bold">{q.question}</h2>
+          <h2 className="mt-2 font-display text-xl lg:text-2xl font-bold text-[#390A5D]">{q.question}</h2>
 
           <div className="mt-6 space-y-2.5">
             {q.options.map((opt, oi) => {
@@ -319,13 +324,13 @@ function QuizRunner() {
                   onClick={() => onSelect(current, oi)}
                   className={`w-full text-left px-4 py-3.5 rounded-xl border transition-smooth flex items-center gap-3 ${
                     isSelected
-                      ? "bg-accent/15 border-accent text-foreground"
-                      : "bg-background border-border hover:border-foreground/30"
+                      ? "bg-[#E8F7EC] border-[#10662A] text-[#14281c]"
+                      : "bg-[#f5fcf7] border-[#d8ecdd] hover:border-[#10662A]/40"
                   }`}
                 >
                   <div
                     className={`size-6 rounded-full border-2 grid place-items-center text-xs font-bold shrink-0 ${
-                      isSelected ? "border-accent bg-accent text-accent-foreground" : "border-muted-foreground/30 text-muted-foreground"
+                      isSelected ? "border-[#10662A] bg-[#10662A] text-white" : "border-[#d8ecdd] text-[#5c4d72]"
                     }`}
                   >
                     {String.fromCharCode(65 + oi)}
@@ -340,7 +345,7 @@ function QuizRunner() {
             <button
               onClick={() => setCurrent((c) => Math.max(0, c - 1))}
               disabled={current === 0}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-border text-sm font-medium disabled:opacity-40 disabled:cursor-not-allowed hover:border-foreground/30 transition-smooth"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-[#d8ecdd] text-sm font-medium text-[#390A5D] disabled:opacity-40 disabled:cursor-not-allowed hover:border-[#10662A]/40 transition-smooth"
             >
               <ArrowLeft className="size-4" /> Previous
             </button>
@@ -348,7 +353,7 @@ function QuizRunner() {
             {current < totalQ - 1 ? (
               <button
                 onClick={() => setCurrent((c) => Math.min(totalQ - 1, c + 1))}
-                className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-foreground text-background text-sm font-semibold hover:scale-[1.02] transition-smooth"
+                className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-[#390A5D] text-white text-sm font-semibold hover:scale-[1.02] transition-smooth"
               >
                 Next <ArrowRight className="size-4" />
               </button>
@@ -382,10 +387,10 @@ function QuizRunner() {
                 onClick={() => setCurrent(i)}
                 className={`size-9 rounded-lg text-xs font-bold transition-smooth ${
                   active
-                    ? "bg-foreground text-background"
+                    ? "bg-[#390A5D] text-white"
                     : answered
-                    ? "bg-accent/20 text-accent-foreground"
-                    : "bg-muted text-muted-foreground hover:bg-muted/70"
+                    ? "bg-[#E8F7EC] text-[#10662A]"
+                    : "bg-white text-[#5c4d72] border border-[#d8ecdd] hover:border-[#10662A]/40"
                 }`}
               >
                 {i + 1}
@@ -400,9 +405,9 @@ function QuizRunner() {
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-2xl bg-background border border-border p-4">
-      <div className="font-display text-2xl font-bold">{value}</div>
-      <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mt-0.5">{label}</div>
+    <div className="rounded-2xl bg-white border border-[#d8ecdd] p-4">
+      <div className="font-display text-2xl font-bold text-[#390A5D]">{value}</div>
+      <div className="text-[10px] uppercase tracking-wider text-[#5c4d72] font-semibold mt-0.5">{label}</div>
     </div>
   );
 }

@@ -13,11 +13,49 @@ import {
 } from "@/lib/python-api";
 
 export const Route = createFileRoute("/dashboard/website-leads")({
-  head: () => ({ meta: [{ title: "Website Leads — RupeeDial One" }] }),
+  head: () => ({ meta: [{ title: "Website Leads — RupeeOne" }] }),
   component: WebsiteLeadsPage,
 });
 
 type ScoreFilter = "all" | "hot" | "warm" | "cold";
+
+function phoneTail(phone: string) {
+  const digits = phone.replace(/\D/g, "");
+  return digits.length >= 10 ? digits.slice(-10) : digits;
+}
+
+function productKey(lead: CrmLead) {
+  return (lead.product_subtype || lead.loan_type || lead.product_category || "general").trim().toLowerCase();
+}
+
+function submissionCount(lead: CrmLead) {
+  const stored = Number(lead.product_details?.submission_count || 0);
+  const repeats = Number(lead.product_details?.repeat_count || 0);
+  return Math.max(stored, repeats + 1, 1);
+}
+
+function collapseWebsiteLeads(rows: CrmLead[]) {
+  const groups = new Map<string, CrmLead[]>();
+  for (const lead of rows) {
+    const key = `${phoneTail(lead.full_phone)}|${productKey(lead)}`;
+    const bucket = groups.get(key);
+    if (bucket) bucket.push(lead);
+    else groups.set(key, [lead]);
+  }
+  return [...groups.values()].map((members) => {
+    const ordered = [...members].sort((a, b) => +new Date(a.created_at) - +new Date(b.created_at));
+    const first = ordered[0];
+    const last = ordered[ordered.length - 1];
+    return {
+      ...first,
+      product_details: {
+        ...(first.product_details || {}),
+        submission_count: Math.max(submissionCount(first), members.length),
+        last_submission_at: last.created_at,
+      },
+    };
+  });
+}
 
 function scoreClass(score: string, active = false) {
   const base = "text-xs font-bold uppercase px-2.5 py-1 rounded-full border cursor-pointer transition-all select-none";
@@ -52,7 +90,7 @@ function WebsiteLeadsPage() {
     setLoading(true);
     try {
       const data = await listCrmLeads({ source: "website", q: search.trim() || undefined, limit: 200 });
-      setLeads(data.items);
+      setLeads(collapseWebsiteLeads(data.items));
       setTotal(data.total);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Failed to load leads";
@@ -73,7 +111,7 @@ function WebsiteLeadsPage() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return leads.filter((l) => {
+    return collapseWebsiteLeads(leads).filter((l) => {
       if (scoreFilter !== "all" && l.score !== scoreFilter) return false;
       if (!q) return true;
       return `${l.applicant_name} ${l.full_phone} ${l.city} ${l.product_subtype ?? ""}`.toLowerCase().includes(q);
@@ -113,7 +151,7 @@ function WebsiteLeadsPage() {
             Website Leads
           </h1>
           <p className="text-[#5c4d72] mt-1 text-sm">
-            Leads submitted through rupeedial.com forms, synced live.
+            One mobile number and one product stay as one lead. A repeat form updates that same file.
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
@@ -210,7 +248,7 @@ function WebsiteLeadsPage() {
                     : "bg-white text-[#5c4d72] border-[#d8ecdd] hover:border-[#10662A]/40"
                 }`}
               >
-                All ({leads.length})
+                All ({collapseWebsiteLeads(leads).length})
               </button>
               {(["hot", "warm", "cold"] as const).map((s) => (
                 <button
@@ -261,6 +299,11 @@ function WebsiteLeadsPage() {
                           <div className="text-xs text-[#5c4d72] flex items-center gap-1 mt-0.5">
                             <MapPin className="size-3" /> {l.city || "—"}
                           </div>
+                          {submissionCount(l) > 1 ? (
+                            <div className="text-[11px] font-semibold text-[#10662A] mt-1">
+                              {submissionCount(l)} submissions
+                            </div>
+                          ) : null}
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-1 text-[#390A5D]">

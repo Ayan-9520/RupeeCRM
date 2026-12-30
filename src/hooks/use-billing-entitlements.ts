@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { getBillingMe, type BillingEntitlements } from "@/lib/python-api";
+import { getBillingMe, getCrmUser, type BillingEntitlements } from "@/lib/python-api";
+import { ADMIN_ROLES } from "@/lib/role-access";
+import type { AppRole } from "@/lib/auth-context";
 
 const EMPTY: BillingEntitlements = {
   plan_id: null,
@@ -39,6 +41,7 @@ export function useBillingEntitlements() {
     (module: string) => Boolean(entitlements.modules?.[module]),
     [entitlements],
   );
+  const admin = ADMIN_ROLES.includes((getCrmUser()?.role || "") as AppRole);
 
   return {
     entitlements,
@@ -46,9 +49,9 @@ export function useBillingEntitlements() {
     error,
     refresh,
     has,
-    marketingBasic: has("marketing_basic"),
-    marketingFull: has("marketing_full"),
-    visitingCard: has("visiting_card"),
+    marketingBasic: has("marketing_basic") || admin,
+    marketingFull: has("marketing_full") || admin,
+    visitingCard: has("visiting_card") || admin,
     hrmsSoft: has("hrms_soft"),
     hrmsFull: has("hrms_full"),
     teamAssign: has("team_assign"),

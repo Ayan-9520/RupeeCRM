@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { CATALOGUE } from "@/lib/marketing";
 
 export type ReferralStats = {
   dsa_id: string | null;
@@ -22,11 +23,7 @@ export function buildReferralLink(dsaId: string, productSlug: string = "personal
   return `${base}/apply/${productSlug}?ref=${encodeURIComponent(dsaId)}`;
 }
 
-export const APPLY_PRODUCTS: { slug: string; label: string }[] = [
-  { slug: "personal-loan", label: "Personal Loan" },
-  { slug: "home-loan", label: "Home Loan" },
-  { slug: "business-loan", label: "Business Loan" },
-  { slug: "credit-card", label: "Credit Card" },
-  { slug: "insurance", label: "Insurance" },
-  { slug: "mutual-fund", label: "Mutual Funds" },
-];
+export const APPLY_PRODUCTS: { slug: string; label: string }[] = CATALOGUE.map((item) => ({
+  slug: item.id,
+  label: item.label,
+}));

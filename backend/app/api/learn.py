@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user
 from app.db.session import get_db
 from app.models import Certificate, User
-from app.services.quiz_bank import PASS_PERCENT, QUIZZES, get_quiz, grade, public_questions
+from app.services.quiz_bank import PASS_PERCENT, QUIZZES, get_quiz, grade, issue_attempt, read_attempt
 
 router = APIRouter(prefix="/api/learn", tags=["learn"])
 
@@ -30,6 +30,7 @@ class CertificateOut(BaseModel):
 
 class SubmitIn(BaseModel):
     answers: list[int] = Field(min_length=1, max_length=50)
+    attempt_token: str = Field(min_length=8, max_length=4000)
 
 
 def _cert_out(c: Certificate, user: User) -> CertificateOut:
@@ -56,13 +57,15 @@ def get_quiz_questions(slug: str, db: Session = Depends(get_db), user: User = De
     if not quiz:
         raise HTTPException(status_code=404, detail="Quiz not found")
     cert = _existing(db, user, slug)
+    questions, attempt_token = issue_attempt(slug)
     return {
         "slug": slug,
         "title": quiz["title"],
         "badge": quiz["badge"],
         "points": quiz["points"],
         "pass_percent": PASS_PERCENT,
-        "questions": public_questions(slug),
+        "questions": questions,
+        "attempt_token": attempt_token,
         "certificate": _cert_out(cert, user).model_dump() if cert else None,
     }
 
@@ -79,8 +82,12 @@ def submit_quiz(
         raise HTTPException(status_code=404, detail="Quiz not found")
     if len(body.answers) != len(quiz["questions"]):
         raise HTTPException(status_code=400, detail="Answer every question before submitting")
+    try:
+        orders = read_attempt(slug, body.attempt_token)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    result = grade(slug, body.answers)
+    result = grade(slug, body.answers, orders)
     cert = _existing(db, user, slug)
     points_awarded = 0
     if result["passed"] and not cert:

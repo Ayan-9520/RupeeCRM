@@ -6,11 +6,35 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
 from app.db.session import get_db
-from app.models import Lead, User
+from app.models import (
+    CaseApplication,
+    CustomerAutomationLog,
+    CustomerBankAccount,
+    CustomerBankLogin,
+    CustomerCasePayout,
+    CustomerCoApplicant,
+    CustomerDisbursal,
+    CustomerDocument,
+    CustomerDocumentEvent,
+    CustomerFollowup,
+    CustomerLenderCase,
+    CustomerLoanRequirement,
+    CustomerLosPipeline,
+    CustomerObligation,
+    CustomerPipelineHistory,
+    CustomerProfile,
+    CustomerSanctionDisbursal,
+    CustomerTask,
+    Lead,
+    LeadPurchase,
+    LoanCase,
+    User,
+)
+from app.services.audit import write_audit
 from app.schemas import LeadCreate, LeadListOut, LeadOut
 from app.plans import default_lead_price
 from app.services.lead_upload import upload_csv
-from app.services.leads import mask_phone, normalize_phone
+from app.services.leads import collapse_same_enquiry, mask_phone, normalize_phone
 
 ADMIN_ROLES = {"ceo", "super_admin", "admin"}
 
@@ -45,6 +69,11 @@ def list_leads(
                 Lead.email.ilike(like),
             )
         )
+    if source == "website" or board:
+        rows = collapse_same_enquiry(query.order_by(Lead.created_at.desc()).all())
+        total = len(rows)
+        items = rows[offset : offset + limit]
+        return LeadListOut(items=items, total=total)
     total = query.with_entities(func.count(Lead.id)).scalar() or 0
     items = query.order_by(Lead.created_at.desc()).offset(offset).limit(limit).all()
     return LeadListOut(items=items, total=total)
@@ -62,14 +91,7 @@ async def upload_leads(
     if len(raw) > 1_000_000:
         raise HTTPException(status_code=400, detail="The file is larger than 1 MB.")
     try:
-        return upload_csv(
-            db,
-            user,
-            raw,
-            campaign,
-            publish.strip().lower() in {"1", "true", "yes", "on"},
-            file.filename or "",
-        )
+        return upload_csv(db, user, raw, campaign, publish.strip().lower() in {"1", "true", "yes", "on"})
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
     except ValueError as exc:
@@ -123,3 +145,62 @@ def create_lead(
     db.commit()
     db.refresh(lead)
     return lead
+
+
+def _delete_purchase_tree(db: Session, purchase_ids: list) -> None:
+    if not purchase_ids:
+        return
+    case_ids = [
+        row.id
+        for row in db.query(LoanCase.id).filter(LoanCase.lead_purchase_id.in_(purchase_ids)).all()
+    ]
+    if case_ids:
+        db.query(CaseApplication).filter(CaseApplication.loan_case_id.in_(case_ids)).delete(synchronize_session=False)
+        db.query(LoanCase).filter(LoanCase.id.in_(case_ids)).delete(synchronize_session=False)
+    for model in (
+        CustomerDocumentEvent,
+        CustomerDocument,
+        CustomerBankAccount,
+        CustomerObligation,
+        CustomerCoApplicant,
+        CustomerLoanRequirement,
+        CustomerFollowup,
+        CustomerBankLogin,
+        CustomerLosPipeline,
+        CustomerPipelineHistory,
+        CustomerLenderCase,
+        CustomerTask,
+        CustomerSanctionDisbursal,
+        CustomerDisbursal,
+        CustomerCasePayout,
+        CustomerAutomationLog,
+        CustomerProfile,
+    ):
+        db.query(model).filter(model.lead_purchase_id.in_(purchase_ids)).delete(synchronize_session=False)
+    db.query(LeadPurchase).filter(LeadPurchase.id.in_(purchase_ids)).delete(synchronize_session=False)
+
+
+@router.delete("/{lead_id}")
+def delete_lead(
+    lead_id: UUID,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    if user.role not in ADMIN_ROLES:
+        raise HTTPException(status_code=403, detail="Only an admin can delete a lead")
+    lead = db.query(Lead).filter(Lead.id == lead_id).first()
+    if not lead:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Lead not found")
+    purchase_ids = [row.id for row in db.query(LeadPurchase.id).filter(LeadPurchase.lead_id == lead.id).all()]
+    _delete_purchase_tree(db, purchase_ids)
+    write_audit(
+        db,
+        action="lead_delete",
+        actor_user_id=user.id,
+        entity_type="lead",
+        entity_id=str(lead.id),
+        detail={"status": lead.status, "source": lead.source, "purchases_removed": len(purchase_ids)},
+    )
+    db.delete(lead)
+    db.commit()
+    return {"success": True, "id": str(lead_id)}

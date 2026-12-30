@@ -70,6 +70,152 @@ def _as_float(value: Any, default: float = 0.0) -> float:
         return default
 
 
+PUBLIC_INTAKE_SOURCES = {"website", "campaign", "partner_referral"}
+_SCORE_RANK = {"cold": 0, "warm": 1, "hot": 2}
+
+
+def phone_tail(phone: str | None) -> str:
+    digits = re.sub(r"\D", "", phone or "")
+    return digits[-10:] if len(digits) >= 10 else digits
+
+
+def enquiry_product_key(
+    product_subtype: Any = None,
+    loan_type: Any = None,
+    product_category: Any = None,
+) -> str:
+    raw = product_subtype or loan_type or product_category or "general"
+    return str(raw).strip().lower().replace(" ", "_") or "general"
+
+
+def lead_product_key(lead: Lead) -> str:
+    return enquiry_product_key(lead.product_subtype, lead.loan_type, lead.product_category)
+
+
+def payload_product_key(payload: dict[str, Any]) -> str:
+    return enquiry_product_key(
+        payload.get("product_subtype"),
+        payload.get("loan_type"),
+        payload.get("product_category"),
+    )
+
+
+def _is_public_intake(lead: Lead) -> bool:
+    return (lead.source or "website") in PUBLIC_INTAKE_SOURCES
+
+
+def find_same_public_enquiry(db: Session, phone: str, product_key: str) -> Lead | None:
+    """One mobile + one product is one website enquiry. Keep the first file."""
+    tail = phone_tail(phone)
+    if len(tail) < 10 or not product_key:
+        return None
+    rows = (
+        db.query(Lead)
+        .filter(Lead.full_phone.ilike(f"%{tail}"))
+        .order_by(Lead.created_at.asc())
+        .all()
+    )
+    for lead in rows:
+        if phone_tail(lead.full_phone) != tail:
+            continue
+        if not _is_public_intake(lead):
+            continue
+        if lead_product_key(lead) == product_key:
+            return lead
+    return None
+
+
+def collapse_same_enquiry(leads: list[Lead]) -> list[Lead]:
+    """Show one row per mobile + product. Extra copies stay in the database."""
+    groups: dict[tuple[str, str], list[Lead]] = {}
+    order: list[tuple[str, str]] = []
+    passthrough: list[Lead] = []
+    for lead in leads:
+        tail = phone_tail(lead.full_phone)
+        if len(tail) < 10:
+            passthrough.append(lead)
+            continue
+        key = (tail, lead_product_key(lead))
+        if key not in groups:
+            groups[key] = []
+            order.append(key)
+        groups[key].append(lead)
+
+    collapsed: list[Lead] = []
+    for key in order:
+        members = groups[key]
+        canonical = min(members, key=lambda row: row.created_at or datetime.min.replace(tzinfo=timezone.utc))
+        latest = max(members, key=lambda row: row.created_at or datetime.min.replace(tzinfo=timezone.utc))
+        details = dict(canonical.product_details or {})
+        stored_repeats = int(details.get("repeat_count") or 0)
+        details["submission_count"] = max(len(members) + stored_repeats, 1)
+        if latest.created_at and canonical.created_at and latest.id != canonical.id:
+            details["last_submission_at"] = latest.created_at.isoformat()
+        canonical.product_details = details
+        collapsed.append(canonical)
+    collapsed.extend(passthrough)
+    collapsed.sort(key=lambda row: row.created_at or datetime.min.replace(tzinfo=timezone.utc), reverse=True)
+    return collapsed
+
+
+def _hotter_score(current: str | None, incoming: str | None) -> str:
+    left = (current or "cold").strip().lower()
+    right = (incoming or "").strip().lower()
+    if _SCORE_RANK.get(right, -1) > _SCORE_RANK.get(left, -1):
+        return right
+    return left or "cold"
+
+
+def _refresh_existing_enquiry(db: Session, lead: Lead, payload: dict[str, Any], details: dict[str, Any]) -> Lead:
+    name = (payload.get("applicant_name") or "").strip()
+    if name and name != "Website Lead":
+        lead.applicant_name = name
+    email = (payload.get("email") or "").strip()
+    if email:
+        lead.email = email
+    city = (payload.get("city") or "").strip()
+    if city and city.lower() != "unknown":
+        lead.city = city
+    if payload.get("state"):
+        lead.state = payload.get("state")
+    amount = _as_float(payload.get("loan_amount"))
+    if amount > 0:
+        lead.loan_amount = amount
+    if payload.get("monthly_income") not in (None, ""):
+        lead.monthly_income = _as_float(payload.get("monthly_income"))
+    if payload.get("employment_type"):
+        lead.employment_type = payload.get("employment_type")
+    if payload.get("company_name"):
+        lead.company_name = payload.get("company_name")
+    lead.score = _hotter_score(lead.score, payload.get("score"))
+
+    merged = dict(lead.product_details or {})
+    merged.update(details)
+    repeats = list(merged.get("repeat_submissions") or [])
+    repeats.append(
+        {
+            "at": datetime.now(timezone.utc).isoformat(),
+            "website_lead_id": str(details.get("lead_id") or payload.get("website_lead_id") or "") or None,
+            "loan_amount": amount or None,
+            "city": city or None,
+        }
+    )
+    merged["repeat_submissions"] = repeats[-20:]
+    merged["repeat_count"] = int(merged.get("repeat_count") or 0) + 1
+    merged["last_repeat_at"] = repeats[-1]["at"]
+    lead.product_details = merged
+    lead.raw_payload = payload
+    lead.updated_at = datetime.now(timezone.utc)
+    db.add(lead)
+    db.commit()
+    db.refresh(lead)
+    if lead.status != "sold":
+        assign_referral(db, lead, details.get("ref_code"))
+        db.refresh(lead)
+    lead.intake_duplicate = True  # type: ignore[attr-defined]
+    return lead
+
+
 def create_lead_from_website_payload(db: Session, payload: dict[str, Any]) -> Lead:
     phone = normalize_phone(payload.get("full_phone") or payload.get("phone") or "")
     details = payload.get("product_details") or {}
@@ -93,6 +239,12 @@ def create_lead_from_website_payload(db: Session, payload: dict[str, Any]) -> Le
     website_lead_id = None
     if isinstance(details.get("lead_id"), (str, int)):
         website_lead_id = str(details["lead_id"])
+
+    source = str(payload.get("source") or "website").strip().lower() or "website"
+    if source in {"website", "campaign"}:
+        existing = find_same_public_enquiry(db, phone, payload_product_key(payload))
+        if existing:
+            return _refresh_existing_enquiry(db, existing, payload, details)
 
     name = (payload.get("applicant_name") or "").strip() or "Website Lead"
     city = (payload.get("city") or "").strip() or "Unknown"
@@ -123,7 +275,7 @@ def create_lead_from_website_payload(db: Session, payload: dict[str, Any]) -> Le
             if payload.get("price") not in (None, "", 0, 0.0)
             else default_lead_price(payload.get("product_category") or "loan")
         ),
-        source=payload.get("source") or "website",
+        source=source,
         utm_source=payload.get("utm_source"),
         utm_medium=payload.get("utm_medium"),
         utm_campaign=payload.get("utm_campaign"),
@@ -140,6 +292,7 @@ def create_lead_from_website_payload(db: Session, payload: dict[str, Any]) -> Le
     db.commit()
     db.refresh(lead)
     assign_referral(db, lead, details.get("ref_code"))
+    lead.intake_duplicate = False  # type: ignore[attr-defined]
     return lead
 
 

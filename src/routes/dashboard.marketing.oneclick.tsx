@@ -1,15 +1,22 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
-import { PostCanvas } from "@/components/marketing/PostCanvas";
+import { PostPreview } from "@/components/marketing/PostPreview";
 import { ShareBar } from "@/components/marketing/ShareBar";
+import { CatalogueFilter } from "@/components/marketing/CatalogueFilter";
 import { MarketingUpgradeGate } from "@/components/marketing/MarketingUpgradeGate";
 import { useBillingEntitlements } from "@/hooks/use-billing-entitlements";
-import { templatesByKind, partnerBrandingFrom, personalize } from "@/lib/marketing";
+import {
+  templatesByKind,
+  partnerBrandingFrom,
+  personalize,
+  productShareLink,
+  type CatalogueGroup,
+} from "@/lib/marketing";
 import { getCrmUser, getPartnerProfile } from "@/lib/python-api";
 
 export const Route = createFileRoute("/dashboard/marketing/oneclick")({
-  head: () => ({ meta: [{ title: "One Click Post — RupeeDial One" }] }),
+  head: () => ({ meta: [{ title: "One Click Post — RupeeOne" }] }),
   component: OneClickPage,
 });
 
@@ -18,8 +25,10 @@ function OneClickPage() {
   const [branding, setBranding] = useState(() => partnerBrandingFrom(getCrmUser()));
   const canvasRef = useRef<HTMLDivElement>(null);
   const posts = useMemo(() => templatesByKind("post"), []);
+  const [group, setGroup] = useState<CatalogueGroup | "All">("All");
   const [idx, setIdx] = useState(0);
-  const selected = posts[idx % Math.max(posts.length, 1)];
+  const visible = group === "All" ? posts : posts.filter((item) => item.group === group);
+  const selected = visible[idx % Math.max(visible.length, 1)];
 
   useEffect(() => {
     (async () => {
@@ -28,6 +37,10 @@ function OneClickPage() {
       setBranding(partnerBrandingFrom(user, profile));
     })();
   }, []);
+
+  useEffect(() => {
+    setIdx(0);
+  }, [group]);
 
   if (loading) {
     return (
@@ -41,49 +54,73 @@ function OneClickPage() {
     return (
       <MarketingUpgradeGate
         title="One-click post"
-        description="Instant branded posts unlock on Growth and Pro."
+        description="A ready post for every product opens on Growth and Pro."
       />
     );
   }
 
   if (!selected) return null;
 
+  const code = getCrmUser()?.dsa_id || "partner";
+  const shareUrl = productShareLink(selected.product, code);
   const caption = [
     personalize(selected.headline, branding),
     personalize(selected.body || "", branding),
-    branding.referralLink,
+    `${branding.name} · ${branding.phone}`,
+    shareUrl,
   ]
     .filter(Boolean)
     .join("\n");
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-display text-xl font-bold text-[#390A5D]">One-click post</h2>
-          <p className="text-sm text-[#5c4d72] mt-1">Pick a vibe → download → share.</p>
+          <p className="mt-1 text-sm text-[#5c4d72]">
+            {visible.length} posts in this view. Next moves to the following product.
+          </p>
         </div>
         <button
           type="button"
-          onClick={() => setIdx((i) => i + 1)}
-          className="rounded-xl bg-[#10662A] text-white px-4 py-2 text-sm font-semibold"
+          onClick={() => setIdx((value) => value + 1)}
+          className="rounded-xl bg-[#10662A] px-4 py-2 text-sm font-semibold text-white"
         >
-          Next template
+          Next product
         </button>
       </div>
-      <p className="text-sm font-semibold text-[#390A5D]">{selected.name}</p>
-      <div className="grid lg:grid-cols-2 gap-6">
-        <div className="overflow-auto rounded-2xl border border-[#d8ecdd] p-2">
-          <div className="origin-top-left scale-[0.38] sm:scale-[0.42] w-[1080px]">
-            <PostCanvas ref={canvasRef} template={selected} branding={branding} />
-          </div>
+      <CatalogueFilter value={group} onChange={setGroup} />
+      <div className="flex flex-wrap gap-2">
+        {visible.map((item, index) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => setIdx(index)}
+            className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${
+              selected.id === item.id
+                ? "border-[#390A5D] bg-[#390A5D] text-white"
+                : "border-[#d8ecdd] bg-white text-[#390A5D]"
+            }`}
+          >
+            {item.name}
+          </button>
+        ))}
+      </div>
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <div className="min-w-0">
+        <PostPreview canvasRef={canvasRef} template={selected} branding={{ ...branding, referralLink: shareUrl }} />
         </div>
-        <ShareBar
-          targetRef={canvasRef}
-          shareText={caption}
-          shareUrl={branding.referralLink}
-          filename="rupeedial-oneclick.png"
-        />
+        <div className="space-y-4 rounded-3xl border border-[#d8ecdd] bg-white p-5">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#10662A]">{selected.group}</p>
+          <h3 className="font-display text-2xl font-bold text-[#390A5D]">{selected.name}</h3>
+          <pre className="whitespace-pre-wrap font-sans text-sm leading-6 text-[#5c4d72]">{caption}</pre>
+          <ShareBar
+            targetRef={canvasRef}
+            shareText={caption}
+            shareUrl={shareUrl}
+            filename={`rupeedial-${selected.product}.png`}
+          />
+        </div>
       </div>
     </div>
   );

@@ -1,4 +1,3 @@
-import { Button } from "@/components/ui/button";
 import { Download, MessageCircle, Facebook, Linkedin, Twitter, Send, Copy } from "lucide-react";
 import { toast } from "sonner";
 import * as htmlToImage from "html-to-image";
@@ -16,6 +15,9 @@ interface Props {
   onDownloaded?: () => void;
 }
 
+const ghost =
+  "inline-flex items-center gap-2 rounded-xl border border-[#d8ecdd] bg-white px-3 py-2 text-xs font-semibold text-[#390A5D] hover:border-[#10662A]";
+
 export function ShareBar({ targetRef, shareText, shareUrl, filename = "rupeedial-post.png", onShared, onDownloaded }: Props) {
   const busy = useRef(false);
 
@@ -27,8 +29,8 @@ export function ShareBar({ targetRef, shareText, shareUrl, filename = "rupeedial
         pixelRatio: 1,
         skipFonts: false,
       });
-    } catch (e: any) {
-      toast.error("Couldn't render image", { description: e.message });
+    } catch (e: unknown) {
+      toast.error("Couldn't render image", { description: e instanceof Error ? e.message : "Render failed" });
       return null;
     }
   };
@@ -60,23 +62,27 @@ export function ShareBar({ targetRef, shareText, shareUrl, filename = "rupeedial
 
   return (
     <div className="flex flex-wrap gap-2">
-      <Button onClick={handleDownload} className="gap-2"><Download className="size-4" /> Download PNG</Button>
-      <Button variant="outline" onClick={wrap(() => shareWhatsApp(shareText))} className="gap-2 text-emerald-600">
-        <MessageCircle className="size-4" /> WhatsApp
-      </Button>
-      <Button variant="outline" onClick={wrap(() => shareFacebook(shareUrl, shareText))} className="gap-2 text-blue-600">
+      <button type="button" onClick={() => void handleDownload()} className="inline-flex items-center gap-2 rounded-xl bg-[#10662A] px-3 py-2 text-xs font-semibold text-white">
+        <Download className="size-4" /> Download PNG
+      </button>
+      <button type="button" onClick={wrap(() => shareWhatsApp(shareText))} className={ghost}>
+        <MessageCircle className="size-4 text-[#10662A]" /> WhatsApp
+      </button>
+      <button type="button" onClick={wrap(() => shareFacebook(shareUrl, shareText))} className={ghost}>
         <Facebook className="size-4" /> Facebook
-      </Button>
-      <Button variant="outline" onClick={wrap(() => shareLinkedIn(shareUrl))} className="gap-2 text-sky-700">
+      </button>
+      <button type="button" onClick={wrap(() => shareLinkedIn(shareUrl))} className={ghost}>
         <Linkedin className="size-4" /> LinkedIn
-      </Button>
-      <Button variant="outline" onClick={wrap(() => shareTwitter(shareText, shareUrl))} className="gap-2">
+      </button>
+      <button type="button" onClick={wrap(() => shareTwitter(shareText, shareUrl))} className={ghost}>
         <Twitter className="size-4" /> X
-      </Button>
-      <Button variant="outline" onClick={wrap(() => shareTelegram(shareText, shareUrl))} className="gap-2">
+      </button>
+      <button type="button" onClick={wrap(() => shareTelegram(shareText, shareUrl))} className={ghost}>
         <Send className="size-4" /> Telegram
-      </Button>
-      <Button variant="ghost" onClick={copyLink} className="gap-2"><Copy className="size-4" /> Copy link</Button>
+      </button>
+      <button type="button" onClick={() => void copyLink()} className={ghost}>
+        <Copy className="size-4" /> Copy link
+      </button>
     </div>
   );
 }

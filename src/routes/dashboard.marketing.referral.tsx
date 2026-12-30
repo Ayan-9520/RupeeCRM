@@ -4,26 +4,23 @@ import { toast } from "sonner";
 import { Copy, Check, Loader2, ExternalLink } from "lucide-react";
 import { MarketingUpgradeGate } from "@/components/marketing/MarketingUpgradeGate";
 import { useBillingEntitlements } from "@/hooks/use-billing-entitlements";
-import { buildReferralLink, partnerBrandingFrom, shareWhatsApp } from "@/lib/marketing";
+import { CATALOGUE, CATALOGUE_GROUPS, buildReferralLink, productShareLink, shareWhatsApp } from "@/lib/marketing";
 import { getCrmUser, getPartnerProfile } from "@/lib/python-api";
-import { APPLY_PRODUCTS } from "@/lib/referrals";
 
 export const Route = createFileRoute("/dashboard/marketing/referral")({
-  head: () => ({ meta: [{ title: "Referral Link — RupeeDial One" }] }),
+  head: () => ({ meta: [{ title: "Referral Link — RupeeOne" }] }),
   component: ReferralPage,
 });
 
-const SITE = "https://rupeedial.com";
-
 function ReferralPage() {
-  const { entitlements, loading, marketingBasic } = useBillingEntitlements();
+  const { loading, marketingBasic } = useBillingEntitlements();
   const user = getCrmUser();
   const [profileUrl, setProfileUrl] = useState<string | null>(null);
   const [firm, setFirm] = useState("RupeeDial Partner");
   const [copied, setCopied] = useState<string | null>(null);
 
   const code = user?.dsa_id || user?.email?.split("@")[0] || "partner";
-  const primary = buildReferralLink(code, SITE);
+  const primary = buildReferralLink(code);
 
   useEffect(() => {
     (async () => {
@@ -42,16 +39,16 @@ function ReferralPage() {
     );
   }
 
-  if (!entitlements.has_active_plan || !marketingBasic) {
+  if (!marketingBasic) {
     return (
       <MarketingUpgradeGate
         title="Referral links"
-        description="Activate any plan to get your personal lead-capture links."
+        description="Activate any plan to get a link for every product."
       />
     );
   }
 
-  const invite = `Hi, I'm ${user?.full_name || "your RupeeDial partner"} from ${firm}. Check loan eligibility here: ${profileUrl || primary}`;
+  const invite = `Hi, I'm ${user?.full_name || "your RupeeDial partner"} from ${firm}. Check eligibility here: ${profileUrl || primary}`;
 
   const copy = async (id: string, text: string) => {
     await navigator.clipboard.writeText(text);
@@ -61,23 +58,22 @@ function ReferralPage() {
   };
 
   return (
-    <div className="space-y-6 max-w-3xl">
+    <div className="space-y-6">
       <div>
         <h2 className="font-display text-xl font-bold text-[#390A5D]">Referral links</h2>
-        <p className="text-sm text-[#5c4d72] mt-1">
-          Share your profile or product links. Ref code:{" "}
-          <span className="font-mono text-[#10662A]">{code}</span>
+        <p className="mt-1 text-sm text-[#5c4d72]">
+          {CATALOGUE.length} product links. Ref code: <span className="font-mono text-[#10662A]">{code}</span>
         </p>
       </div>
 
-      <div className="rounded-2xl border border-[#d8ecdd] bg-white p-5 space-y-3">
-        <div className="text-xs uppercase font-semibold text-[#5c4d72]">Primary</div>
-        <div className="font-mono text-sm break-all text-[#390A5D]">{primary}</div>
-        <div className="flex flex-wrap gap-2">
+      <div className="rounded-3xl border border-[#d8ecdd] bg-white p-5">
+        <div className="text-xs font-semibold uppercase tracking-[0.14em] text-[#10662A]">Primary</div>
+        <div className="mt-2 break-all font-mono text-sm text-[#390A5D]">{primary}</div>
+        <div className="mt-3 flex flex-wrap gap-2">
           <button
             type="button"
             onClick={() => void copy("primary", primary)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#d8ecdd] px-3 py-1.5 text-xs font-semibold"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#d8ecdd] px-3 py-2 text-xs font-semibold text-[#390A5D]"
           >
             {copied === "primary" ? <Check className="size-3.5 text-[#10662A]" /> : <Copy className="size-3.5" />}
             Copy
@@ -85,7 +81,7 @@ function ReferralPage() {
           <button
             type="button"
             onClick={() => shareWhatsApp(invite)}
-            className="rounded-lg bg-[#25D366] text-white px-3 py-1.5 text-xs font-semibold"
+            className="rounded-xl bg-[#10662A] px-3 py-2 text-xs font-semibold text-white"
           >
             WhatsApp invite
           </button>
@@ -93,21 +89,16 @@ function ReferralPage() {
       </div>
 
       {profileUrl && (
-        <div className="rounded-2xl border border-[#d8ecdd] bg-[#E8F7EC]/50 p-5 space-y-2">
-          <div className="text-xs uppercase font-semibold text-[#5c4d72]">Public profile</div>
-          <a
-            href={profileUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="font-mono text-sm text-[#10662A] break-all inline-flex items-center gap-1"
-          >
+        <div className="rounded-3xl border border-[#d8ecdd] bg-[#E8F7EC] p-5">
+          <div className="text-xs font-semibold uppercase tracking-[0.14em] text-[#10662A]">Public profile</div>
+          <a href={profileUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 break-all font-mono text-sm text-[#10662A]">
             {profileUrl} <ExternalLink className="size-3" />
           </a>
-          <div>
+          <div className="mt-3">
             <button
               type="button"
               onClick={() => void copy("profile", profileUrl)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#d8ecdd] px-3 py-1.5 text-xs font-semibold bg-white"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#d8ecdd] bg-white px-3 py-2 text-xs font-semibold text-[#390A5D]"
             >
               {copied === "profile" ? <Check className="size-3.5 text-[#10662A]" /> : <Copy className="size-3.5" />}
               Copy profile URL
@@ -119,30 +110,32 @@ function ReferralPage() {
         </div>
       )}
 
-      <div>
-        <div className="text-sm font-semibold text-[#390A5D] mb-2">Product links</div>
-        <ul className="space-y-2">
-          {APPLY_PRODUCTS.map((p) => {
-            const url = `${SITE}/check-eligibility?ref=${encodeURIComponent(code)}&product=${p.slug}`;
-            return (
-              <li
-                key={p.slug}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#d8ecdd] bg-white px-4 py-3 text-sm"
-              >
-                <span className="font-medium text-[#390A5D]">{p.label}</span>
-                <button
-                  type="button"
-                  onClick={() => void copy(p.slug, url)}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#10662A]"
-                >
-                  {copied === p.slug ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-                  Copy
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
+      {CATALOGUE_GROUPS.map((group) => (
+        <div key={group}>
+          <div className="mb-2 text-sm font-semibold text-[#390A5D]">{group}</div>
+          <ul className="grid gap-2 md:grid-cols-2">
+            {CATALOGUE.filter((item) => item.group === group).map((item) => {
+              const url = productShareLink(item.id, code);
+              return (
+                <li key={item.id} className="flex items-center justify-between gap-3 rounded-2xl border border-[#d8ecdd] bg-white px-4 py-3">
+                  <div>
+                    <div className="text-sm font-semibold text-[#390A5D]">{item.label}</div>
+                    <div className="max-w-[240px] truncate font-mono text-[11px] text-[#5c4d72]">{url}</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void copy(item.id, url)}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#10662A]"
+                  >
+                    {copied === item.id ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+                    Copy
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
     </div>
   );
 }

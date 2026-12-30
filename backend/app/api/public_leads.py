@@ -16,7 +16,7 @@ from app.services.commission import get_percent
 from app.services.lead_grades import grade_code, grade_label, listing_type, property_label
 from app.services.campaign_leads import campaign_to_lead_payload
 from app.services.expert_leads import capture_expert_lead, record_profile_visit
-from app.services.leads import create_lead_from_website_payload, mask_phone, normalize_phone
+from app.services.leads import collapse_same_enquiry, create_lead_from_website_payload, mask_phone, normalize_phone
 
 router = APIRouter(prefix="/api/public", tags=["public"])
 
@@ -118,8 +118,9 @@ def list_marketplace_leads(
                 Lead.product_category.ilike(like),
             )
         )
-    total = query.with_entities(func.count(Lead.id)).scalar() or 0
-    rows = query.order_by(Lead.created_at.desc()).offset(offset).limit(limit).all()
+    available = collapse_same_enquiry(query.order_by(Lead.created_at.desc()).all())
+    total = len(available)
+    rows = available[offset : offset + limit]
     sold_rows = (
         db.query(Lead)
         .filter(Lead.is_marketplace.is_(True), Lead.status == "sold")
@@ -178,7 +179,12 @@ def ingest_campaign_lead(
     if not payload.get("price"):
         payload["price"] = default_lead_price(str(payload.get("product_category") or "loan"))
     lead = create_lead_from_website_payload(db, payload)
-    return PublicLeadOut(id=lead.id, message="Campaign lead is on the LeadBoard")
+    duplicate = bool(getattr(lead, "intake_duplicate", False))
+    return PublicLeadOut(
+        id=lead.id,
+        message="This number already has this product on file" if duplicate else "Campaign lead is on the LeadBoard",
+        duplicate=duplicate,
+    )
 
 
 @router.post("/leads", response_model=PublicLeadOut, dependencies=[Depends(require_public_api_key)])
@@ -194,7 +200,13 @@ def ingest_public_lead(
     payload.setdefault("is_marketplace", True)
     payload.setdefault("sale_available", True)
     lead = create_lead_from_website_payload(db, payload)
-    return PublicLeadOut(id=lead.id, referred=lead.source == "partner_referral")
+    duplicate = bool(getattr(lead, "intake_duplicate", False))
+    return PublicLeadOut(
+        id=lead.id,
+        referred=lead.source == "partner_referral",
+        duplicate=duplicate,
+        message="This number already has this product on file" if duplicate else "Lead saved to CRM",
+    )
 
 
 @router.patch("/leads/{lead_id}", response_model=PublicLeadOut, dependencies=[Depends(require_public_api_key)])
