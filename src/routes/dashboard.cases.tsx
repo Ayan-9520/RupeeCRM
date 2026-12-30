@@ -557,8 +557,7 @@ function CasesPage() {
         </section>
       ) : active && money && bankDesk ? (
         <BankFile active={active} saving={saving} onBack={() => setActive(null)} onChange={setActive} onSave={() => void save({
-          stage: active.stage,
-          flag: active.flag,
+          ...( ["submitted", "logged_in", "sanctioned", "disbursed"].includes(active.stage) || active.flag === "cancelled" ? { stage: active.stage, flag: active.flag } : {}),
           sanctioned_amount: active.sanctioned_amount,
           bank_name: active.bank_name,
           application_no: active.application_no,
@@ -813,6 +812,7 @@ function BankFile({ active, saving, onBack, onChange, onSave, onUploaded }: { ac
             if (value === "cancelled") edit({ flag: "cancelled" });
             else edit({ flag: "", stage: value });
           }}>
+            {active.flag !== "cancelled" && !["submitted", "logged_in", "sanctioned", "disbursed"].includes(active.stage) ? <option value={active.stage}>{active.stage_label || active.stage}</option> : null}
             <option value="submitted">Submitted</option>
             <option value="logged_in">Logged in</option>
             <option value="sanctioned">Sanctioned</option>
@@ -827,14 +827,22 @@ function BankFile({ active, saving, onBack, onChange, onSave, onUploaded }: { ac
         <Field label="Bank officer" value={active.bank_rm || ""} onChange={(bank_rm) => edit({ bank_rm })} />
         <Field label="Sanction date" type="date" value={(active.expected_sanction_on || "").slice(0, 10)} onChange={(expected_sanction_on) => edit({ expected_sanction_on })} />
       </div>
-      <div className="flex flex-wrap gap-2">
-        <Button disabled={saving} onClick={onSave}>{saving ? "Saving…" : "Save bank update"}</Button>
-        <label className="inline-flex h-9 cursor-pointer items-center rounded-md border border-[#d8ecdd] bg-white px-3 text-sm font-semibold text-[#390A5D]">
-          {active.sanction_letter_name ? "Replace sanction letter" : "Upload sanction letter"}
-          <input type="file" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void sendPaper(active.id, "sanction_letter", file, onUploaded); }} />
-        </label>
+      <div className="rounded-xl border border-[#d8ecdd] bg-[#f7fdf8] p-3">
+        <p className="text-sm font-semibold text-[#390A5D]">Sanction letter</p>
+        <p className="mt-1 text-sm text-[#5c4d72]">The bank sends this letter to the customer. The partner forwards that PDF to you. Upload the same file here.</p>
+        <p className="mt-1 truncate text-sm text-[#5c4d72]">{active.sanction_letter_name || "Not attached"}</p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <label className="inline-flex h-9 cursor-pointer items-center rounded-md border border-[#d8ecdd] bg-white px-3 text-sm font-semibold text-[#390A5D]">
+            {active.sanction_letter_name ? "Replace sanction letter" : "Upload sanction letter"}
+            <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void sendPaper(active.id, "sanction_letter", file, onUploaded); }} />
+          </label>
+          {active.sanction_letter_name ? <button type="button" className="inline-flex h-9 items-center rounded-md border border-[#d8ecdd] bg-white px-3 text-sm font-semibold text-[#390A5D]" onClick={() => void openPaper(active.id, "sanction_letter", active.sanction_letter_name)}>Download</button> : null}
+        </div>
       </div>
-      <p className="text-sm text-[#5c4d72]">This records what the bank decided. The customer does not get an email. Loan money still comes from the bank. Partner commission stays with Accounts.</p>
+      <div className="flex flex-wrap gap-2">
+        <Button disabled={saving || active.counted} onClick={onSave}>{saving ? "Saving…" : "Save bank update"}</Button>
+      </div>
+      <p className="text-sm text-[#5c4d72]">{active.counted ? "Accounts has booked this file. The sanction letter can still be uploaded. Bank fields stay as booked." : "This records what the bank decided. The customer does not get an email. Loan money still comes from the bank. Partner commission stays with Accounts."}</p>
     </section>
   );
 }
@@ -998,8 +1006,8 @@ function CaseForm({
         {admin ? <CaseLenderPick active={active} onUploaded={onUploaded} /> : null}
         <Field label="Application number" value={active.application_no || ""} onChange={(application_no) => edit({ application_no })} onBlur={() => commit(["application_no"])} />
         <Field label="LAN" value={active.lan || ""} onChange={(lan) => edit({ lan })} onBlur={() => commit(["lan"])} />
-        <PaperSlot label="Bank confirmation" name={active.bank_confirmation_name} onPick={(file) => void sendPaper(active.id, "bank_confirmation", file, onUploaded)} onOpen={() => void openPaper(active.id, "bank_confirmation", active.bank_confirmation_name)} />
-        <PaperSlot label="Sanction letter" name={active.sanction_letter_name} onPick={(file) => void sendPaper(active.id, "sanction_letter", file, onUploaded)} onOpen={() => void openPaper(active.id, "sanction_letter", active.sanction_letter_name)} />
+        <PaperSlot label="Bank confirmation" name={active.bank_confirmation_name} canAttach={admin} hint={admin ? "" : "The bank desk uploads this after the partner forwards the bank paper."} onPick={(file) => void sendPaper(active.id, "bank_confirmation", file, onUploaded)} onOpen={() => void openPaper(active.id, "bank_confirmation", active.bank_confirmation_name)} />
+        <PaperSlot label="Sanction letter" name={active.sanction_letter_name} canAttach={admin} hint={admin ? "" : "The bank sends this letter to the customer. Forward the PDF to the bank desk. They upload it here."} onPick={(file) => void sendPaper(active.id, "sanction_letter", file, onUploaded)} onOpen={() => void openPaper(active.id, "sanction_letter", active.sanction_letter_name)} />
         <BankerList
           rows={bankerRows(active)}
           onChange={(bankers) => onChange({ ...active, bankers })}
@@ -1421,16 +1429,17 @@ function BankerList({
   );
 }
 
-function PaperSlot({ label, name, onPick, onOpen }: { label: string; name?: string; onPick: (file: File) => void; onOpen: () => void }) {
+function PaperSlot({ label, name, hint, canAttach = true, onPick, onOpen }: { label: string; name?: string; hint?: string; canAttach?: boolean; onPick: (file: File) => void; onOpen: () => void }) {
   return (
     <div className="rounded-xl border border-[#d8ecdd] bg-[#f7fdf8] p-3">
       <p className="text-xs font-semibold text-[#390A5D]">{label}</p>
+      {hint ? <p className="mt-1 text-xs text-[#5c4d72]">{hint}</p> : null}
       <p className="mt-1 truncate text-sm text-[#5c4d72]">{name || "Not attached"}</p>
       <div className="mt-2 flex flex-wrap gap-2">
-        <label className="cursor-pointer rounded-full bg-[#10662A] px-3 py-1.5 text-xs font-semibold text-white">
+        {canAttach ? <label className="cursor-pointer rounded-full bg-[#10662A] px-3 py-1.5 text-xs font-semibold text-white">
           {name ? "Replace" : "Attach"}
           <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) onPick(file); event.target.value = ""; }} />
-        </label>
+        </label> : null}
         {name ? <button type="button" className="rounded-full border border-[#d8ecdd] bg-white px-3 py-1.5 text-xs font-semibold text-[#390A5D]" onClick={onOpen}>Download</button> : null}
       </div>
     </div>
