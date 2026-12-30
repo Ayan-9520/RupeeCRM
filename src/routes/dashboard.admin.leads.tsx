@@ -7,7 +7,8 @@ import {
   Loader2, Plus, Search, ShieldAlert, User, Phone, MapPin,
   Banknote, IndianRupee, Tag, X, Upload, Trash2,
 } from "lucide-react";
-import { CATEGORIES, CATEGORY_META, type ProductCategory } from "@/lib/products";
+import { CATEGORY_META, type ProductCategory } from "@/lib/products";
+import { BOARD_PRODUCT_GROUPS, BOARD_PRODUCTS, boardProduct, leadMatchesBoardProduct } from "@/lib/board-products";
 import { createCrmLead, deleteCrmLead, listCrmLeads, type CrmLead } from "@/lib/python-api";
 
 export const Route = createFileRoute("/dashboard/admin/leads")({
@@ -20,7 +21,7 @@ function AdminLeadsPage() {
   const [leads, setLeads] = useState<CrmLead[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [filterCat, setFilterCat] = useState<ProductCategory | "all">("all");
+  const [filterCat, setFilterCat] = useState("all");
   const [openForm, setOpenForm] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<CrmLead | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -60,7 +61,7 @@ function AdminLeadsPage() {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return leads.filter((l) => {
-      if (filterCat !== "all" && l.product_category !== filterCat) return false;
+      if (filterCat !== "all" && !leadMatchesBoardProduct(l, filterCat)) return false;
       if (q && !`${l.applicant_name} ${l.full_phone} ${l.city}`.toLowerCase().includes(q)) return false;
       return true;
     });
@@ -116,14 +117,16 @@ function AdminLeadsPage() {
           </div>
           <select
             value={filterCat}
-            onChange={(e) => setFilterCat(e.target.value as ProductCategory | "all")}
+            onChange={(e) => setFilterCat(e.target.value)}
             className="input-base"
           >
-            <option value="all">All categories</option>
-            {CATEGORIES.map((c) => (
-              <option key={c.key} value={c.key}>
-                {c.label}
-              </option>
+            <option value="all">All products</option>
+            {BOARD_PRODUCT_GROUPS.map((group) => (
+              <optgroup key={group} label={group}>
+                {BOARD_PRODUCTS.filter((item) => item.group === group).map((item) => (
+                  <option key={item.id} value={item.id}>{item.label}</option>
+                ))}
+              </optgroup>
             ))}
           </select>
         </div>
@@ -270,7 +273,7 @@ type FormState = {
   full_phone: string;
   city: string;
   loan_amount: string;
-  product_category: ProductCategory;
+  product: string;
   score: "cold" | "warm" | "hot";
   price: string;
 };
@@ -280,7 +283,7 @@ const EMPTY: FormState = {
   full_phone: "",
   city: "",
   loan_amount: "",
-  product_category: "loan",
+  product: "",
   score: "warm",
   price: "99",
 };
@@ -299,6 +302,10 @@ function NewLeadDrawer({ onClose, onCreated }: { onClose: () => void; onCreated:
       toast.error("Valid phone is required");
       return;
     }
+    if (!form.product) {
+      toast.error("Product is required");
+      return;
+    }
     setSaving(true);
     try {
       await createCrmLead({
@@ -306,7 +313,9 @@ function NewLeadDrawer({ onClose, onCreated }: { onClose: () => void; onCreated:
         full_phone: form.full_phone.replace(/\s/g, ""),
         city: form.city.trim() || "—",
         loan_amount: Number(form.loan_amount || 0),
-        product_category: form.product_category,
+        product_category: boardProduct(form.product).category,
+        product_subtype: boardProduct(form.product).subtype,
+        loan_type: boardProduct(form.product).loanType,
         score: form.score,
         price: Number(form.price || 99),
         source: "Manual",
@@ -372,16 +381,20 @@ function NewLeadDrawer({ onClose, onCreated }: { onClose: () => void; onCreated:
               placeholder="500000"
             />
           </Field>
-          <Field icon={Tag} label="Product category">
+          <Field icon={Tag} label="Product">
             <select
+              required
               className="input-base w-full"
-              value={form.product_category}
-              onChange={(e) => set("product_category", e.target.value as ProductCategory)}
+              value={form.product}
+              onChange={(e) => set("product", e.target.value)}
             >
-              {CATEGORIES.map((c) => (
-                <option key={c.key} value={c.key}>
-                  {c.label}
-                </option>
+              <option value="">Product required</option>
+              {BOARD_PRODUCT_GROUPS.map((group) => (
+                <optgroup key={group} label={group}>
+                  {BOARD_PRODUCTS.filter((item) => item.group === group).map((item) => (
+                    <option key={item.id} value={item.id}>{item.label}</option>
+                  ))}
+                </optgroup>
               ))}
             </select>
           </Field>

@@ -5,6 +5,7 @@ import { FileUp, Loader2 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { isPlatformAdmin } from "@/lib/role-access";
 import { uploadCrmLeads } from "@/lib/python-api";
+import { BOARD_PRODUCT_GROUPS, BOARD_PRODUCTS } from "@/lib/board-products";
 
 export const Route = createFileRoute("/dashboard/upload-leads")({
   head: () => ({ meta: [{ title: "Upload leads — RupeeOne" }] }),
@@ -28,16 +29,6 @@ function downloadSample() {
   URL.revokeObjectURL(url);
 }
 
-const MANUAL_PRODUCTS = [
-  ["personal-loan", "Personal loan"],
-  ["home-loan", "Home loan"],
-  ["lap-loan", "LAP"],
-  ["auto-loan", "Auto loan"],
-  ["business-loan", "Business loan"],
-  ["credit-card", "Credit card"],
-  ["insurance", "Insurance"],
-] as const;
-
 function UploadLeadsPage() {
   const { role } = useAuth();
   const admin = isPlatformAdmin(role);
@@ -49,8 +40,8 @@ function UploadLeadsPage() {
 
   const addOne = async () => {
     const phone = manual.phone.replace(/\D/g, "").slice(-10);
-    if (!manual.name.trim() || phone.length !== 10 || !manual.city.trim()) {
-      toast.error("Name, a 10-digit phone, and city are required");
+    if (!manual.name.trim() || phone.length !== 10 || !manual.city.trim() || !manual.product) {
+      toast.error("Name, a 10-digit phone, city, and product are required");
       return;
     }
     const cell = (value: string) => `"${value.replace(/"/g, '""')}"`;
@@ -75,7 +66,7 @@ function UploadLeadsPage() {
 
   const submit = async () => {
     if (!file) {
-      toast.error("Choose a CSV file");
+      toast.error("Choose a CSV or Excel file");
       return;
     }
     setBusy(true);
@@ -107,8 +98,15 @@ function UploadLeadsPage() {
           <input value={manual.name} onChange={(event) => setManual({ ...manual, name: event.target.value })} placeholder="Customer name" className="h-10 rounded-xl border border-[#d8ecdd] px-3 text-sm" />
           <input value={manual.phone} onChange={(event) => setManual({ ...manual, phone: event.target.value })} placeholder="10-digit phone" inputMode="numeric" className="h-10 rounded-xl border border-[#d8ecdd] px-3 text-sm" />
           <input value={manual.city} onChange={(event) => setManual({ ...manual, city: event.target.value })} placeholder="City" className="h-10 rounded-xl border border-[#d8ecdd] px-3 text-sm" />
-          <select value={manual.product} onChange={(event) => setManual({ ...manual, product: event.target.value })} className="h-10 rounded-xl border border-[#d8ecdd] px-3 text-sm text-[#14281c]">
-            {MANUAL_PRODUCTS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          <select required value={manual.product} onChange={(event) => setManual({ ...manual, product: event.target.value })} className="h-10 rounded-xl border border-[#d8ecdd] px-3 text-sm text-[#14281c]">
+            <option value="">Product required</option>
+            {BOARD_PRODUCT_GROUPS.map((group) => (
+              <optgroup key={group} label={group}>
+                {BOARD_PRODUCTS.filter((item) => item.group === group).map((item) => (
+                  <option key={item.id} value={item.id}>{item.label}</option>
+                ))}
+              </optgroup>
+            ))}
           </select>
           <input value={manual.amount} onChange={(event) => setManual({ ...manual, amount: event.target.value.replace(/[^\d]/g, "") })} placeholder="Loan amount" inputMode="numeric" className="h-10 rounded-xl border border-[#d8ecdd] px-3 text-sm" />
           <input value={manual.income} onChange={(event) => setManual({ ...manual, income: event.target.value.replace(/[^\d]/g, "") })} placeholder="Monthly income" inputMode="numeric" className="h-10 rounded-xl border border-[#d8ecdd] px-3 text-sm" />
@@ -126,7 +124,7 @@ function UploadLeadsPage() {
           </button>
         </div>
         <p className="text-xs text-[#5c4d72]">
-          Excel (.xlsx) or CSV. Columns: name, phone, city, product, loan_amount, monthly_income, employment, email. Products: personal-loan, home-loan, lap-loan, auto-loan, msme-loan, mudra-loan, education-loan, machinery-loan, business-loan, bnpl, credit-card, insurance, investment. Up to 200 rows. A caller or partner file lands in My Leads. The wallet is not charged.
+          Excel (.xlsx) or CSV. Columns: name, phone, city, product, loan_amount, monthly_income, employment, email. Product is required on every row. Use a RupeeDial product name such as personal-loan, home-loan, msme-loan, health-insurance, or mutual-funds. Up to 200 rows. A caller or partner file lands in My Leads. The wallet is not charged.
         </p>
         <input
           type="file"

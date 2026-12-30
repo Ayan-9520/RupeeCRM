@@ -21,16 +21,34 @@ PRODUCTS: dict[str, tuple[str, str, str]] = {
     "personal-loan": ("loan", "loan_personal", "personal"),
     "home-loan": ("loan", "home_loan", "home"),
     "lap-loan": ("loan", "loan_lap", "lap"),
+    "loan-against-property": ("loan", "loan_lap", "lap"),
     "auto-loan": ("loan", "loan_auto_new", "auto"),
     "msme-loan": ("loan", "loan_msme", "msme"),
     "mudra-loan": ("loan", "loan_mudra", "mudra"),
     "education-loan": ("loan", "education_loan", "education"),
     "machinery-loan": ("loan", "machinery_loan", "machinery"),
     "business-loan": ("loan", "business-loan", "business"),
+    "working-capital": ("loan", "working_capital", "working_capital"),
+    "working-capital-loan": ("loan", "working_capital", "working_capital"),
+    "startup-business-loan": ("loan", "startup_loan", "startup"),
+    "cgtmse-loan": ("loan", "cgtmse", "cgtmse"),
+    "pmegp-loan": ("loan", "pmegp", "pmegp"),
+    "stand-up-india": ("loan", "standup_india", "standup"),
+    "subsidy-linked-msme": ("loan", "subsidy_msme", "subsidy"),
+    "export-finance": ("loan", "export_finance", "export"),
+    "import-finance": ("loan", "import_finance", "import"),
+    "lc-bg": ("loan", "lc_bg", "lc_bg"),
+    "invoice-financing": ("loan", "invoice_finance", "invoice"),
+    "cash-credit": ("loan", "cash_credit", "cash_credit"),
+    "overdraft": ("loan", "overdraft", "overdraft"),
     "bnpl": ("loan", "bnpl-pay-later", "bnpl"),
     "credit-card": ("credit_card", "credit_card", "credit_card"),
     "insurance": ("insurance", "insurance", "insurance"),
+    "health-insurance": ("insurance", "health_insurance", "health_insurance"),
+    "life-insurance": ("insurance", "life_insurance", "life_insurance"),
+    "motor-insurance": ("insurance", "motor_insurance", "motor_insurance"),
     "investment": ("investment", "investment", "investment"),
+    "mutual-funds": ("investment", "mutual_fund", "mutual_fund"),
 }
 
 HEADER_ALIASES = {
@@ -76,10 +94,18 @@ def _product(value: str) -> tuple[str, str, str] | None:
     key = re.sub(r"[^a-z0-9]+", "-", (value or "").strip().lower()).strip("-")
     if key in PRODUCTS:
         return PRODUCTS[key]
-    for known, mapped in PRODUCTS.items():
-        if known.replace("-", "") in key.replace("-", ""):
-            return mapped
-    return None
+    compact = key.replace("-", "")
+    if not compact:
+        return None
+    matches = [
+        (known, mapped)
+        for known, mapped in PRODUCTS.items()
+        if known.replace("-", "") in compact
+    ]
+    if not matches:
+        return None
+    matches.sort(key=lambda item: len(item[0]), reverse=True)
+    return matches[0][1]
 
 
 def _row_from_pairs(pairs: list[tuple[str, str]]) -> dict[str, str] | None:
@@ -238,7 +264,7 @@ def upload_csv(db: Session, user, raw: bytes, campaign: str, publish: bool, file
             continue
         product = _product(row["product"])
         if not product:
-            skipped.append({"row": index, "reason": "Unknown product. Use personal-loan, home-loan, credit-card, insurance, or investment."})
+            skipped.append({"row": index, "reason": "Product is required. Use a RupeeDial product such as personal-loan, home-loan, msme-loan, health-insurance, or mutual-funds."})
             continue
         if phone in seen:
             skipped.append({"row": index, "reason": "This phone is repeated in the file"})

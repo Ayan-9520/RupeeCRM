@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { toast } from "sonner";
 import {
@@ -24,6 +24,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { CATEGORY_META, type ProductCategory, type ProductType } from "@/lib/products";
+import { BOARD_PRODUCT_GROUPS, BOARD_PRODUCTS, boardProduct, leadMatchesBoardProduct } from "@/lib/board-products";
 import { Link } from "@tanstack/react-router";
 import { PlanQuotaBanner } from "@/components/dashboard/PlanQuotaBanner";
 import { createCrmLead, getBillingMe, getCrmUser, listCrmLeads, purchaseCrmLead, uploadCrmLeads, type BillingMe, type CrmLead } from "@/lib/python-api";
@@ -48,6 +49,7 @@ type Lead = {
   status: string;
   product_category: ProductCategory;
   product_subtype: string | null;
+  loan_type: string | null;
   product_type_id: string | null;
   employment_type: string | null;
   phone_verified: boolean;
@@ -76,6 +78,7 @@ function mapCrmLead(l: CrmLead): Lead {
     status: l.status || "available",
     product_category: cat,
     product_subtype: l.product_subtype,
+    loan_type: l.loan_type || null,
     product_type_id: null,
     employment_type: l.employment_type,
     phone_verified: !!l.phone_verified,
@@ -109,17 +112,6 @@ type TimeRangeKey = (typeof TIME_RANGES)[number]["key"];
 const QUICK_RECHARGE = [500, 1000, 2500, 5000];
 const LOW_BALANCE_THRESHOLD = 300;
 
-const BOARD_PRODUCTS = [
-  ["personal-loan", "Personal loan", "loan", "loan_personal", "personal"],
-  ["home-loan", "Home loan", "loan", "home_loan", "home"],
-  ["lap-loan", "Loan against property", "loan", "loan_lap", "lap"],
-  ["auto-loan", "Auto loan", "loan", "loan_auto_new", "auto"],
-  ["business-loan", "Business loan", "loan", "business-loan", "business"],
-  ["credit-card", "Credit card", "credit_card", "credit_card", "credit_card"],
-  ["insurance", "Insurance", "insurance", "insurance", "insurance"],
-  ["investment", "Investment", "investment", "investment", "investment"],
-] as const;
-
 function Leadboard() {
   const { user, role } = useAuth();
   const admin = isPlatformAdmin(role);
@@ -131,7 +123,6 @@ function Leadboard() {
   const [billingLoading, setBillingLoading] = useState(true);
   const [billingError, setBillingError] = useState<string | null>(null);
   const [leads, setLeads] = useState<Lead[]>([]);
-  const [productTypes] = useState<ProductType[]>([]);
   const [loading, setLoading] = useState(true);
   const [city, setCity] = useState("");
   const [category, setCategory] = useState<"all" | ProductCategory>("all");
@@ -151,11 +142,6 @@ function Leadboard() {
   const [purchased, setPurchased] = useState<Record<string, { full_phone: string }>>({});
   const [shortfallLead, setShortfallLead] = useState<Lead | null>(null);
 
-  const filteredTypes = useMemo(
-    () => (category === "all" ? productTypes : productTypes.filter((p) => p.category === category)),
-    [productTypes, category],
-  );
-
   const load = async () => {
     setLoading(true);
     try {
@@ -167,6 +153,7 @@ function Leadboard() {
         rows = rows.filter((l) => l.city.toLowerCase().includes(c));
       }
       if (category !== "all") rows = rows.filter((l) => l.product_category === category);
+      if (productTypeId !== "all") rows = rows.filter((l) => leadMatchesBoardProduct(l, productTypeId));
       if (score !== "all") rows = rows.filter((l) => l.score === score);
       if (maxBudget && Number(maxBudget) > 0) {
         rows = rows.filter((l) => l.price <= Number(maxBudget));
@@ -206,9 +193,9 @@ function Leadboard() {
   }, [city, category, productTypeId, score, maxBudget, sort, timeRange]);
 
   const saveOne = async () => {
-    const product = BOARD_PRODUCTS.find((item) => item[0] === one.product) ?? BOARD_PRODUCTS[0];
-    if (!one.name.trim() || one.phone.replace(/\D/g, "").length < 10 || !one.city.trim()) {
-      toast.error("Name, a 10-digit phone, and city are required");
+    const product = boardProduct(one.product);
+    if (!one.name.trim() || one.phone.replace(/\D/g, "").length < 10 || !one.city.trim() || !one.product) {
+      toast.error("Name, a 10-digit phone, city, and product are required");
       return;
     }
     setSaving("one");
@@ -218,9 +205,9 @@ function Leadboard() {
         full_phone: one.phone.trim(),
         city: one.city.trim(),
         loan_amount: Number(one.amount.replace(/[^\d.]/g, "")) || 0,
-        product_category: product[2],
-        product_subtype: product[3],
-        loan_type: product[4],
+        product_category: product.category,
+        product_subtype: product.subtype,
+        loan_type: product.loanType,
         source: "manual",
         is_marketplace: true,
         sale_available: true,
@@ -302,11 +289,6 @@ function Leadboard() {
     toast.info("Send the WhatsApp message and pay — admin credits your wallet after confirming payment.");
   };
 
-  const typeMap = useMemo(
-    () => Object.fromEntries(productTypes.map((p) => [p.id, p])) as Record<string, ProductType>,
-    [productTypes],
-  );
-
   const balance = billing && !billingError ? Number(billing.entitlements.wallet_balance || 0) : null;
   const balanceLabel = billingLoading ? "…" : balance == null ? "—" : `₹${balance.toLocaleString("en-IN")}`;
   const lowBalance = balance != null && balance < LOW_BALANCE_THRESHOLD;
@@ -368,9 +350,14 @@ function Leadboard() {
             <input value={one.name} onChange={(event) => setOne((row) => ({ ...row, name: event.target.value }))} placeholder="Name" className="h-10 rounded-xl border border-[#d8ecdd] px-3 text-sm" />
             <input value={one.phone} onChange={(event) => setOne((row) => ({ ...row, phone: event.target.value }))} placeholder="Phone" className="h-10 rounded-xl border border-[#d8ecdd] px-3 text-sm" />
             <input value={one.city} onChange={(event) => setOne((row) => ({ ...row, city: event.target.value }))} placeholder="City" className="h-10 rounded-xl border border-[#d8ecdd] px-3 text-sm" />
-            <select value={one.product} onChange={(event) => setOne((row) => ({ ...row, product: event.target.value }))} className="h-10 rounded-xl border border-[#d8ecdd] bg-white px-3 text-sm">
-              {BOARD_PRODUCTS.map((item) => (
-                <option key={item[0]} value={item[0]}>{item[1]}</option>
+            <select required value={one.product} onChange={(event) => setOne((row) => ({ ...row, product: event.target.value }))} className="h-10 rounded-xl border border-[#d8ecdd] bg-white px-3 text-sm">
+              <option value="">Product required</option>
+              {BOARD_PRODUCT_GROUPS.map((group) => (
+                <optgroup key={group} label={group}>
+                  {BOARD_PRODUCTS.filter((item) => item.group === group).map((item) => (
+                    <option key={item.id} value={item.id}>{item.label}</option>
+                  ))}
+                </optgroup>
               ))}
             </select>
             <input value={one.amount} onChange={(event) => setOne((row) => ({ ...row, amount: event.target.value }))} placeholder="Amount" className="h-10 rounded-xl border border-[#d8ecdd] px-3 text-sm" />
@@ -464,23 +451,25 @@ function Leadboard() {
         </div>
         <div className="grid sm:grid-cols-2 lg:grid-cols-6 gap-2">
           <select
-            value={category}
-            onChange={(e) => setCategory(e.target.value as typeof category)}
+            value={productTypeId}
+            onChange={(e) => setProductTypeId(e.target.value)}
             className="input-base !h-9 !rounded-lg text-sm"
           >
+            <option value="all">All products</option>
+            {BOARD_PRODUCT_GROUPS.map((group) => (
+              <optgroup key={group} label={group}>
+                {BOARD_PRODUCTS.filter((item) => item.group === group).map((item) => (
+                  <option key={item.id} value={item.id}>{item.label}</option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+          <select value={category} onChange={(e) => setCategory(e.target.value as typeof category)} className="input-base !h-9 !rounded-lg text-sm">
             <option value="all">All categories</option>
             <option value="loan">Loans</option>
             <option value="insurance">Insurance</option>
             <option value="credit_card">Credit Cards</option>
             <option value="investment">Investments</option>
-          </select>
-          <select value={productTypeId} onChange={(e) => setProductTypeId(e.target.value)} className="input-base !h-9 !rounded-lg text-sm">
-            <option value="all">All sub-types</option>
-            {filteredTypes.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
           </select>
           <input value={city} onChange={(e) => setCity(e.target.value)} placeholder="City…" className="input-base !h-9 !rounded-lg text-sm" />
           <input
@@ -533,7 +522,7 @@ function Leadboard() {
             <LeadCard
               key={lead.id}
               lead={lead}
-              type={lead.product_type_id ? typeMap[lead.product_type_id] : undefined}
+              type={undefined}
               onBuy={buy}
               buying={buying === lead.id}
               purchased={purchased[lead.id]}

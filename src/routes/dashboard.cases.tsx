@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/lib/auth-context";
 import { isPlatformAdmin } from "@/lib/role-access";
-import { RUPEEDIAL_PRODUCT_MENUS } from "@/lib/rupeedial-products";
+import { BOARD_PRODUCT_GROUPS, BOARD_PRODUCTS } from "@/lib/board-products";
 import {
   applyApprovedDump,
   applyLenderDump,
@@ -188,7 +188,7 @@ function todayIst() {
   return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 }
 
-const loanTypes = RUPEEDIAL_PRODUCT_MENUS.flatMap((group) => group.items);
+const loanTypes = BOARD_PRODUCTS.map((item) => item.label);
 
 const OPS_CHIPS: { id: string; label: string }[] = [
   { id: "submitted", label: "Submitted" },
@@ -322,7 +322,7 @@ function CasesPage() {
   const partnerView = role === "dsa" || role === "affiliate";
   const bankDesk = role === "coordinator" && user?.department === "OPS" && !user?.finance_level;
   const [desk, setDesk] = useState<"files" | "payout">("files");
-  const [payoutTab, setPayoutTab] = useState<"pay" | "invoice" | "report">("pay");
+  const [payoutTab, setPayoutTab] = useState<"pay" | "invoice" | "report">(partnerView ? "report" : "pay");
   const [chip, setChip] = useState("all");
   const [dateFrom, setDateFrom] = useState(() => `${todayIst().slice(0, 8)}01`);
   const [dateTo, setDateTo] = useState(todayIst);
@@ -479,7 +479,7 @@ function CasesPage() {
               onChange={(next) => { setScope(next); setMember(""); void refresh(chip, dateFrom, dateTo, next, ""); }}
             />
           ) : null}
-          {bankDesk || role === "dsa" || role === "affiliate" ? null : (
+          {bankDesk ? null : (
           <div className="inline-flex rounded-full border border-[#d8ecdd] bg-white p-1">
             <button className={`rounded-full px-4 py-1.5 text-sm font-semibold ${desk === "files" ? "bg-[#087A35] text-white" : "text-[#390A5D]"}`} onClick={() => { setDesk("files"); setActive(null); }}>Case List</button>
             <button className={`rounded-full px-4 py-1.5 text-sm font-semibold ${desk === "payout" ? "bg-[#087A35] text-white" : "text-[#390A5D]"}`} onClick={() => { setDesk("payout"); setActive(null); }}>Payout</button>
@@ -491,10 +491,10 @@ function CasesPage() {
 
       {desk === "payout" ? (
         <section className="rounded-2xl border bg-white p-4">
-          <h2 className="font-display text-lg font-bold text-[#390A5D]">Channel payout</h2>
-          <p className="mt-1 text-sm text-[#5c4d72]">Find the deal, record the lender invoice, then pay the connector. Both invoice and collection must be 100% first.</p>
+          <h2 className="font-display text-lg font-bold text-[#390A5D]">{partnerView ? "Your payout" : "Channel payout"}</h2>
+          <p className="mt-1 text-sm text-[#5c4d72]">{partnerView ? "See which of your cases are paid, and which are still pending. The company records the lender invoice and collection before payout." : "Find the deal, record the lender invoice, then pay the connector. Both invoice and collection must be 100% first."}</p>
           <div className="mt-3 flex gap-2 overflow-x-auto">
-            {([["pay", "Pay connector"], ["invoice", "Invoice"], ["report", "Report"]] as const).map(([id, label]) => (
+            {(partnerView ? ([["report", "Report"], ["pay", "Find deal"]] as const) : ([["pay", "Pay connector"], ["invoice", "Invoice"], ["report", "Report"]] as const)).map(([id, label]) => (
               <button key={id} type="button" className={`shrink-0 rounded-full px-3 py-1.5 text-sm font-semibold ${payoutTab === id ? "bg-[#10662A] text-white" : "border border-[#d8ecdd] text-[#390A5D]"}`} onClick={() => setPayoutTab(id)}>{label}</button>
             ))}
           </div>
@@ -502,22 +502,28 @@ function CasesPage() {
             <div className="mt-4 overflow-x-auto">
               <table className="min-w-[720px] w-full text-left text-sm">
                 <thead className="text-[11px] uppercase tracking-wide text-[#5c4d72]">
-                  <tr>{["Deal", "Connector", "Status", "Invoice", "Collection", "Connector payout"].map((head) => <th key={head} className="px-2 py-2">{head}</th>)}</tr>
+                  <tr>{(partnerView ? ["Deal", "Status", "Your payout", "Payout"] : ["Deal", "Connector", "Status", "Invoice", "Collection", "Connector payout"]).map((head) => <th key={head} className="px-2 py-2">{head}</th>)}</tr>
                 </thead>
                 <tbody>
                   {payoutRows.filter((row) => (!dateFrom || (row.submitted_on || "") >= dateFrom) && (!dateTo || (row.submitted_on || "") <= dateTo)).map((row) => (
                     <tr key={row.id} className="border-t">
-                      <td className="px-2 py-2 font-semibold text-[#10662A]">{row.deal_no}</td>
-                      <td className="px-2 py-2">{row.partner_name || "—"}</td>
-                      <td className="px-2 py-2">{row.payout_status === "paid" ? "Paid" : row.payout_status === "rejected" ? "Rejected" : "Pending"}</td>
-                      <td className="px-2 py-2">{row.invoice_percent}%</td>
-                      <td className="px-2 py-2">{row.collection_percent}%</td>
+                      <td className="px-2 py-2">
+                        <button type="button" className="font-semibold text-[#10662A] hover:underline" onClick={() => { setDesk("files"); setActive(row); }}>{row.deal_no}</button>
+                      </td>
+                      {partnerView ? null : <td className="px-2 py-2">{row.partner_name || "—"}</td>}
+                      <td className="px-2 py-2">{partnerView ? (row.status_label || row.stage_label || "—") : (row.payout_status === "paid" ? "Paid" : row.payout_status === "rejected" ? "Rejected" : "Pending")}</td>
+                      {partnerView ? null : <td className="px-2 py-2">{row.invoice_percent}%</td>}
+                      {partnerView ? null : <td className="px-2 py-2">{row.collection_percent}%</td>}
                       <td className="px-2 py-2">₹{inr(row.payable_amount)}</td>
+                      {partnerView ? <td className="px-2 py-2">{row.payout_status === "paid" ? "Paid" : row.payout_status === "rejected" ? "Rejected" : "Pending"}</td> : null}
                     </tr>
                   ))}
                 </tbody>
               </table>
               {payoutLoading ? <p className="mt-3 text-sm text-[#5c4d72]">Loading deals…</p> : null}
+              {!payoutLoading && payoutRows.filter((row) => (!dateFrom || (row.submitted_on || "") >= dateFrom) && (!dateTo || (row.submitted_on || "") <= dateTo)).length === 0 ? (
+                <p className="mt-3 text-sm text-[#5c4d72]">{partnerView ? "No payout case in this date range." : "No deal in this date range."}</p>
+              ) : null}
             </div>
           ) : null}
           {payoutTab !== "report" ? (<>
@@ -531,16 +537,20 @@ function CasesPage() {
               <div className="font-semibold">{payoutHit.deal_no}</div>
               <div className="mt-1 text-sm">{payoutHit.partner_name || "Connector"} · {payoutHit.partner_code || "no code"} · {payoutHit.status_label}</div>
               <p className={`mt-3 text-sm font-semibold ${payoutHit.payout_status === "paid" ? "text-red-600" : "text-[#14301c]"}`}>
-                Invoice: {payoutHit.invoice_percent}% · Amount {inr(payoutHit.invoice_amount || payoutHit.receivable_amount)}
-                <br />
-                Collection: {payoutHit.collection_percent}% · Amount {inr(payoutHit.collected_amount)}
-                <br />
+                {partnerView ? null : (
+                  <>
+                    Invoice: {payoutHit.invoice_percent}% · Amount {inr(payoutHit.invoice_amount || payoutHit.receivable_amount)}
+                    <br />
+                    Collection: {payoutHit.collection_percent}% · Amount {inr(payoutHit.collected_amount)}
+                    <br />
+                  </>
+                )}
                 {payoutHit.payout_note || "Payout is not completed yet."}
               </p>
-              <div className="mt-3 grid gap-2 text-sm sm:grid-cols-3">
-                <div>Receivable ₹{inr(payoutHit.receivable_amount)}</div>
-                <div>Connector ₹{inr(payoutHit.payable_amount)}</div>
-                <div>Net ₹{inr(payoutHit.net_revenue)}</div>
+              <div className={`mt-3 grid gap-2 text-sm ${partnerView ? "sm:grid-cols-2" : "sm:grid-cols-3"}`}>
+                {partnerView ? null : <div>Receivable ₹{inr(payoutHit.receivable_amount)}</div>}
+                <div>{partnerView ? "Your payout" : "Connector"} ₹{inr(payoutHit.payable_amount)}</div>
+                {partnerView ? <div>{payoutHit.payout_status === "paid" ? "Paid" : "Pending"}</div> : <div>Net ₹{inr(payoutHit.net_revenue)}</div>}
               </div>
               {admin ? (
                 <div className="mt-4 flex flex-wrap gap-2">
@@ -752,7 +762,16 @@ function CasesPage() {
                   return (
                   <tr key={row.id} className="border-t border-[#eef6f0] hover:bg-[#f7fdf8]">
                     <td className="px-3 py-2 text-[#5c4d72]">{index + 1}</td>
-                    <td className="whitespace-nowrap px-3 py-2 font-semibold text-[#087A35]">{row.deal_no}</td>
+                    <td className="whitespace-nowrap px-3 py-2">
+                      <button
+                        type="button"
+                        title={`Open ${row.deal_no}`}
+                        className="font-semibold text-[#087A35] underline-offset-2 hover:underline"
+                        onClick={() => setActive(row)}
+                      >
+                        {row.deal_no}
+                      </button>
+                    </td>
                     <td className="px-3 py-2">
                       <div className="font-medium text-[#390A5D]">{row.client_name || "—"}</div>
                       <div className="text-[11px] text-[#5c4d72]">{row.client_phone || "—"}</div>
@@ -980,9 +999,9 @@ function CaseForm({
           Loan type
           <select className="mt-1 h-10 w-full rounded-md border border-input bg-white px-3 text-sm" value={active.loan_type} onChange={(event) => { edit({ loan_type: event.target.value }); commit(["loan_type"]); }}>
             {active.loan_type && !loanTypes.includes(active.loan_type) ? <option value={active.loan_type}>{active.loan_type}</option> : null}
-            {RUPEEDIAL_PRODUCT_MENUS.map((group) => (
-              <optgroup key={group.title} label={group.title}>
-                {group.items.map((item) => <option key={item} value={item}>{item}</option>)}
+            {BOARD_PRODUCT_GROUPS.map((group) => (
+              <optgroup key={group} label={group}>
+                {BOARD_PRODUCTS.filter((item) => item.group === group).map((item) => <option key={item.id} value={item.label}>{item.label}</option>)}
               </optgroup>
             ))}
           </select>
