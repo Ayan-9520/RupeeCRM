@@ -104,7 +104,7 @@ export const NAV_ITEMS: NavItem[] = [
     roles: ["ceo", "super_admin", "admin", "coordinator"],
     group: "main",
   },
-  { title: "Case Files", url: "/dashboard/cases", roles: ["ceo", "super_admin", "admin", "lender", "dsa", "coordinator"], group: "main" },
+  { title: "Case Files", url: "/dashboard/cases", roles: ["ceo", "super_admin", "admin", "lender", "dsa", "affiliate", "coordinator"], group: "main" },
   {
     title: "Invoices",
     url: "/dashboard/earnings",
@@ -416,6 +416,7 @@ export function getDashboardConfig(role: AppRole | null): RoleDashboardConfig {
         subtitle: "Share referral links and track disbursal commissions.",
         stats: ["wallet"],
         quickLinks: [
+          { title: "Case Files", desc: "Your cases and payout status.", url: "/dashboard/cases", roles: ["affiliate"] },
           { title: "Earnings", desc: "Referral income & pending payouts.", url: "/dashboard/earnings", roles: ["affiliate"] },
           { title: "Commissions", desc: "Per-product commission breakdown.", url: "/dashboard/commissions", roles: ["affiliate"] },
           { title: "Marketing Kit", desc: "Posts, cards & WhatsApp creatives.", url: "/dashboard/marketing", roles: ["affiliate"] },

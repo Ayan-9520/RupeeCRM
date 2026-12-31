@@ -18,7 +18,7 @@ PAPERS = {
 }
 
 router = APIRouter(prefix="/api/cases", tags=["cases"])
-READ_ROLES = {"admin", "ceo", "super_admin", "lender", "dsa", "coordinator"}
+READ_ROLES = {"admin", "ceo", "super_admin", "lender", "dsa", "affiliate", "coordinator"}
 ADMIN_ROLES = {"admin", "ceo", "super_admin"}
 
 
