@@ -78,7 +78,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     }
     setLoading(true);
     const storedName =
-      (typeof window !== "undefined" && localStorage.getItem(NAME_KEY)) || "RupeeDial One CRM";
+      (typeof window !== "undefined" && localStorage.getItem(NAME_KEY)) || "RupeeOne CRM";
     const ws = buildDefaultWorkspace(user.id, storedName, role || "admin");
     setWorkspaces([ws]);
     setCurrent(ws);
@@ -140,7 +140,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   };
 
   const updateWorkspaceName = (name: string) => {
-    const trimmed = name.trim() || "RupeeDial One CRM";
+    const trimmed = name.trim() || "RupeeOne CRM";
     if (typeof window !== "undefined") localStorage.setItem(NAME_KEY, trimmed);
     setCurrent((prev) => (prev ? { ...prev, name: trimmed } : prev));
     setWorkspaces((prev) => prev.map((w) => (w.id === DEFAULT_ID ? { ...w, name: trimmed } : w)));

@@ -1,12 +1,11 @@
-import { useState } from "react";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SectionShell } from "./shared/SectionShell";
 import { CrmFormGrid } from "./shared/CrmFormGrid";
+import { RepeatableBlock } from "./shared/RepeatableBlock";
 import { EmptyBlock } from "./shared/EmptyBlock";
-import { PERSONAL_FIELDS, employmentFields } from "@/lib/customer-crm/field-config";
-import { ACCOUNT_TYPES, LOAN_TYPES } from "@/lib/customer-crm/constants";
-import { RUPEEDIAL_PRODUCT_MENUS } from "@/lib/rupeedial-products";
+import { PERSONAL_FIELDS, employmentFields, productExtraFields } from "@/lib/customer-crm/field-config";
+import { ACCOUNT_TYPES, LOAN_TYPES, PRODUCT_TYPES, amountLabel } from "@/lib/customer-crm/constants";
 import type { BankAccount, CoApplicant, CustomerProfile, LoanRequirement, Obligation } from "@/lib/customer-crm/types";
 import { User, Briefcase, Landmark, Scale, Users, FileStack, FolderOpen, Building2 } from "lucide-react";
 import type { CrmFieldConfig } from "./shared/CrmFormGrid";
@@ -49,51 +48,6 @@ export function EmploymentSection({
   );
 }
 
-function OneAtATime<T extends { id: string }>({
-  rows,
-  summary,
-  fields,
-  onChange,
-  onRemove,
-}: {
-  rows: T[];
-  summary: (row: T, index: number) => string;
-  fields: CrmFieldConfig[];
-  onChange: (row: T, key: string, value: unknown) => void;
-  onRemove: (id: string) => void;
-}) {
-  const [openId, setOpenId] = useState<string | null>(null);
-  return (
-    <div className="space-y-2">
-      {rows.map((row, index) => {
-        const open = openId === row.id;
-        return (
-          <div key={row.id} className={`rounded-xl border bg-white ${open ? "border-[#10662A]" : "border-[#d8ecdd]"}`}>
-            <div className="flex items-center gap-2 px-3 py-2.5">
-              <button
-                type="button"
-                className="flex min-w-0 flex-1 items-center justify-between text-left"
-                onClick={() => setOpenId(open ? null : row.id)}
-              >
-                <span className="truncate text-sm font-semibold text-[#390A5D]">{summary(row, index)}</span>
-                <span className="ml-3 text-[11px] font-bold uppercase text-[#10662A]">{open ? "Close" : "Select"}</span>
-              </button>
-              <button type="button" onClick={() => onRemove(row.id)} className="text-xs font-semibold text-red-700">
-                Remove
-              </button>
-            </div>
-            {open && (
-              <div className="border-t border-[#d8ecdd] p-3">
-                <CrmFormGrid fields={fields} values={row as unknown as Record<string, unknown>} onChange={(key, value) => onChange(row, key, value)} />
-              </div>
-            )}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
 const BANK_FIELDS: CrmFieldConfig[] = [
   { key: "bank_name", label: "Bank Name" },
   { key: "account_type", label: "Account Type", type: "select", options: [...ACCOUNT_TYPES] },
@@ -133,13 +87,13 @@ export function BankingSection({
       {accounts.length === 0 ? (
         <EmptyBlock message="No bank accounts added" hint="Click Add Bank Account to start" />
       ) : (
-        <OneAtATime
-          rows={accounts}
-          fields={BANK_FIELDS}
-          summary={(row, index) => row.bank_name || `Bank account ${index + 1}`}
-          onChange={onChange}
-          onRemove={onRemove}
-        />
+        <div className="space-y-4">
+          {accounts.map((row, i) => (
+            <RepeatableBlock key={row.id} title="Bank Account" index={i} onRemove={() => onRemove(row.id)}>
+              <CrmFormGrid fields={BANK_FIELDS} values={row as unknown as Record<string, unknown>} onChange={(k, v) => onChange(row, k, v)} />
+            </RepeatableBlock>
+          ))}
+        </div>
       )}
     </SectionShell>
   );
@@ -191,13 +145,13 @@ export function ObligationsSection({
       {rows.length === 0 ? (
         <EmptyBlock message="No existing loans recorded" hint="Add running EMIs for accurate eligibility" />
       ) : (
-        <OneAtATime
-          rows={rows}
-          fields={OBLIGATION_FIELDS}
-          summary={(row, index) => [row.loan_type, row.bank_name].filter(Boolean).join(" · ") || `Existing loan ${index + 1}`}
-          onChange={onChange}
-          onRemove={onRemove}
-        />
+        <div className="space-y-4">
+          {rows.map((row, i) => (
+            <RepeatableBlock key={row.id} title="Existing Loan" index={i} onRemove={() => onRemove(row.id)}>
+              <CrmFormGrid fields={OBLIGATION_FIELDS} values={row as unknown as Record<string, unknown>} onChange={(k, v) => onChange(row, k, v)} />
+            </RepeatableBlock>
+          ))}
+        </div>
       )}
     </SectionShell>
   );
@@ -242,96 +196,95 @@ export function CoApplicantsSection({
       {rows.length === 0 ? (
         <EmptyBlock message="No co-applicants" hint="Add co-applicant for joint applications" />
       ) : (
-        <OneAtATime
-          rows={rows}
-          fields={CO_APP_FIELDS}
-          summary={(row, index) => row.full_name || `Co-applicant ${index + 1}`}
-          onChange={onChange}
-          onRemove={onRemove}
-        />
+        <div className="space-y-4">
+          {rows.map((row, i) => (
+            <RepeatableBlock key={row.id} title="Co-Applicant" index={i} onRemove={() => onRemove(row.id)}>
+              <CrmFormGrid fields={CO_APP_FIELDS} values={row as unknown as Record<string, unknown>} onChange={(k, v) => onChange(row, k, v)} />
+            </RepeatableBlock>
+          ))}
+        </div>
       )}
     </SectionShell>
   );
 }
 
-const ALL_PRODUCTS = RUPEEDIAL_PRODUCT_MENUS.flatMap((group) => group.items);
+function loanRowValues(row: LoanRequirement): Record<string, unknown> {
+  const extra = row.extra_fields ?? {};
+  return {
+    ...row,
+    extra_builder: extra.builder ?? "",
+    extra_occupancy: extra.occupancy ?? "",
+  };
+}
 
-function listedProduct(value: string | null | undefined) {
-  const raw = (value || "").trim();
-  if (!raw) return "";
-  const exact = ALL_PRODUCTS.find((item) => item.toLowerCase() === raw.toLowerCase());
-  if (exact) return exact;
-  const text = raw.toLowerCase();
-  if (text.includes("personal")) return "Personal Loan";
-  if (text.includes("home")) return "Home Loan";
-  if (text.includes("education")) return "Education Loan";
-  if (text.includes("machinery")) return "Machinery Loan";
-  if (text.includes("mudra")) return "Mudra Loan";
-  if (text.includes("startup")) return "Startup Business Loan";
-  if (text.includes("working")) return "Working Capital Loan";
-  if (text.includes("cgtmse")) return "CGTMSE Loan";
-  if (text.includes("pmegp")) return "PMEGP Loan";
-  if (text.includes("stand")) return "Stand-Up India";
-  if (text.includes("subsidy")) return "Subsidy Linked MSME";
-  if (text.includes("export")) return "Export Finance";
-  if (text.includes("import")) return "Import Finance";
-  if (text.includes("invoice")) return "Invoice Financing";
-  if (text.includes("msme")) return "MSME Loan";
-  if (text.includes("business")) return "Business Loan";
-  if (text === "lap" || text.includes("property")) return "Loan Against Property";
-  if (text.includes("auto") || text.includes("car")) return "Auto Loan";
-  if (text.includes("insurance")) return "Insurance";
-  if (text.includes("card")) return "Credit Cards";
-  if (text === "od" || text.includes("overdraft")) return "Overdraft (OD)";
-  if (text === "cc" || text.includes("cash credit")) return "Cash Credit (CC)";
-  if (text.includes("lc") || text.includes("guarantee")) return "LC / BG";
-  return raw;
+function patchLoanRow(row: LoanRequirement, key: string, value: unknown): Partial<LoanRequirement> {
+  if (key.startsWith("extra_")) {
+    const field = key.replace("extra_", "");
+    return { extra_fields: { ...(row.extra_fields ?? {}), [field]: value } };
+  }
+  if (key === "loan_amount" || key === "property_value" || key === "tenure_months" || key === "roi_percent") {
+    const n = value === "" || value == null ? null : Number(String(value).replace(/,/g, ""));
+    return { [key]: Number.isFinite(n) ? n : null } as Partial<LoanRequirement>;
+  }
+  return { [key]: value } as Partial<LoanRequirement>;
 }
 
 export function LoanRequirementsSection({
   rows,
   onChange,
   onAdd,
+  onRemove,
   completion,
 }: {
   rows: LoanRequirement[];
   onChange: (row: LoanRequirement, patch: Partial<LoanRequirement>) => void;
-  onAdd: (product?: string) => void;
+  onAdd: () => void;
+  onRemove: (id: string) => void;
   completion: number;
 }) {
-  const selected = listedProduct(rows[0]?.product_type);
-  const pick = (product: string) => {
-    const row = rows[0];
-    if (row) onChange(row, { product_type: product });
-    else onAdd(product);
-  };
-
   return (
     <SectionShell
-      title="Product"
-      description="Select one. It is saved on this case."
+      title="Loan Requirements"
+      description="Product-wise requirements — use Requested Amount / Loan Amount"
       icon={FileStack}
       completion={completion}
+      action={
+        <Button type="button" size="sm" onClick={onAdd}>
+          <Plus className="size-4 mr-1" /> Add Product Requirement
+        </Button>
+      }
     >
-      <select
-        value={selected}
-        onChange={(event) => {
-          if (event.target.value) pick(event.target.value);
-        }}
-        className="h-11 w-full max-w-md rounded-xl border border-[#d8ecdd] bg-white px-3 text-sm font-semibold text-[#390A5D]"
-      >
-        <option value="">Select a product</option>
-        {selected && !ALL_PRODUCTS.includes(selected as (typeof ALL_PRODUCTS)[number]) && <option value={selected}>{selected}</option>}
-        {RUPEEDIAL_PRODUCT_MENUS.map((group) => (
-          <optgroup key={group.title} label={group.title}>
-            {group.items.map((product) => (
-              <option key={product} value={product}>
-                {product}
-              </option>
-            ))}
-          </optgroup>
-        ))}
-      </select>
+      {rows.length === 0 ? (
+        <EmptyBlock message="No product requirements" hint="Add each product the customer needs" />
+      ) : (
+        <div className="space-y-6">
+          {rows.map((row, i) => {
+            const amtLabel = amountLabel(row.product_type);
+            const baseFields: CrmFieldConfig[] = [
+              { key: "product_type", label: "Product Type", type: "select", options: [...PRODUCT_TYPES] },
+              { key: "loan_amount", label: amtLabel, type: "number" },
+              { key: "tenure_months", label: "Tenure (months)", type: "number" },
+              { key: "roi_percent", label: "ROI (%)", type: "number" },
+              { key: "purpose", label: "Purpose", colSpan: 2 },
+              { key: "has_existing_loan", label: "Existing Loan?", type: "switch" },
+              { key: "balance_transfer", label: "Balance Transfer?", type: "switch" },
+              { key: "top_up_required", label: "Top-up Required?", type: "switch" },
+            ];
+            const extras = productExtraFields(row.product_type).map((f) =>
+              f.key.startsWith("extra_") ? f : { ...f, key: f.key === "property_value" ? "property_value" : f.key },
+            );
+            return (
+              <RepeatableBlock key={row.id} title="Product" index={i} onRemove={() => onRemove(row.id)}>
+                <CrmFormGrid
+                  fields={[...baseFields, ...extras]}
+                  values={loanRowValues(row)}
+                  onChange={(k, v) => onChange(row, patchLoanRow(row, k, v))}
+                />
+              </RepeatableBlock>
+            );
+          })}
+        </div>
+      )}
     </SectionShell>
   );
 }

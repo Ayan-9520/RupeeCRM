@@ -6,7 +6,7 @@ import { listBusinessCases, type BusinessCaseSummary } from "@/lib/python-api";
 import { STAGES, shortINR } from "@/lib/business-fields";
 
 export const Route = createFileRoute("/dashboard/business/")({
-  head: () => ({ meta: [{ title: "Business Cases — RupeeDial One" }] }),
+  head: () => ({ meta: [{ title: "Business Cases — RupeeOne" }] }),
   component: BusinessCasesPage,
 });
 

@@ -33,6 +33,20 @@ class Settings(BaseSettings):
     telephony_click_url: str = ""
     telephony_api_key: str = ""
     telephony_virtual_number: str = ""
+    redis_url: str = ""
+    rudra_sync_tasks: bool = False
+    rudra_local_ai: bool = False
+    ollama_base_url: str = ""
+    rudra_local_model: str = "qwen2.5:0.5b"
+    meta_live_enabled: bool = False
+    meta_verify_token: str = ""
+    meta_app_secret: str = ""
+    meta_page_access_token: str = ""
+    meta_graph_version: str = "v21.0"
+
+    @property
+    def meta_credentials_ready(self) -> bool:
+        return bool(self.meta_verify_token.strip() and self.meta_app_secret.strip() and self.meta_page_access_token.strip())
 
     @property
     def smtp_enabled(self) -> bool:
@@ -53,6 +67,10 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def redis_ready(self) -> bool:
+        return bool(self.redis_url.strip())
 
 
 settings = Settings()

@@ -13,7 +13,7 @@ import {
 } from "@/lib/hrms-local";
 
 export const Route = createFileRoute("/dashboard/hrms/attendance")({
-  head: () => ({ meta: [{ title: "Attendance — RupeeDial One" }] }),
+  head: () => ({ meta: [{ title: "Attendance — RupeeOne" }] }),
   component: AttendancePage,
 });
 

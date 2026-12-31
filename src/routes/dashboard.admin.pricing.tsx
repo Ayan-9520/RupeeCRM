@@ -6,7 +6,7 @@ import { CATEGORIES, type ProductCategory } from "@/lib/products";
 import { request } from "@/lib/python-api";
 
 export const Route = createFileRoute("/dashboard/admin/pricing")({
-  head: () => ({ meta: [{ title: "Admin Pricing — RupeeDial One" }] }),
+  head: () => ({ meta: [{ title: "Admin Pricing — RupeeOne" }] }),
   component: AdminPricingPage,
 });
 

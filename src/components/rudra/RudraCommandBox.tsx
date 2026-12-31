@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Send } from "lucide-react";
-import { postRudraCommand, type RudraTask } from "@/lib/python-api";
+import { postRudraCommand, waitForRudraTask, type RudraTask } from "@/lib/python-api";
 
 const HINTS = [
   "Prepare direct business performance report",
@@ -23,7 +23,7 @@ export function RudraCommandBox({ onDone }: { onDone: (task: RudraTask) => void 
     setBusy(true);
     setError(null);
     try {
-      const task = await postRudraCommand(value);
+      const task = await waitForRudraTask(await postRudraCommand(value));
       setCommand("");
       onDone(task);
     } catch (err) {

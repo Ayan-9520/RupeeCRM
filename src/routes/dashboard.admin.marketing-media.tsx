@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { CrmPageHub } from "@/components/dashboard/CrmPageHub";
 
 export const Route = createFileRoute("/dashboard/admin/marketing-media")({
-  head: () => ({ meta: [{ title: "Marketing Media — RupeeDial One" }] }),
+  head: () => ({ meta: [{ title: "Marketing Media — RupeeOne" }] }),
   component: AdminMarketingMediaPage,
 });
 

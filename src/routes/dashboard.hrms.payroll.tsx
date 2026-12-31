@@ -8,7 +8,7 @@ import { MarketingUpgradeGate } from "@/components/marketing/MarketingUpgradeGat
 import { loadPayslips, savePayslips, monthKey, type PayslipRow } from "@/lib/hrms-local";
 
 export const Route = createFileRoute("/dashboard/hrms/payroll")({
-  head: () => ({ meta: [{ title: "Payroll — RupeeDial One" }] }),
+  head: () => ({ meta: [{ title: "Payroll — RupeeOne" }] }),
   component: PayrollPage,
 });
 

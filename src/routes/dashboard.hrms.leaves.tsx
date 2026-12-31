@@ -8,7 +8,7 @@ import { MarketingUpgradeGate } from "@/components/marketing/MarketingUpgradeGat
 import { loadLeaves, saveLeaves, type LeaveRow } from "@/lib/hrms-local";
 
 export const Route = createFileRoute("/dashboard/hrms/leaves")({
-  head: () => ({ meta: [{ title: "Leaves — RupeeDial One" }] }),
+  head: () => ({ meta: [{ title: "Leaves — RupeeOne" }] }),
   component: LeavesPage,
 });
 

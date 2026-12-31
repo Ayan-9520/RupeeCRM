@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { CrmPageHub } from "@/components/dashboard/CrmPageHub";
 
 export const Route = createFileRoute("/dashboard/hrms/employees/$id")({
-  head: () => ({ meta: [{ title: "Employee — RupeeDial One" }] }),
+  head: () => ({ meta: [{ title: "Employee — RupeeOne" }] }),
   component: EmployeeDetail,
 });
 

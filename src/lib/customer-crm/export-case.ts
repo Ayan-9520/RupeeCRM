@@ -268,7 +268,7 @@ class CasePdf {
       d.setFont("helvetica", "normal");
       d.setFontSize(7.2);
       d.setTextColor(...MUTED);
-      d.text("RupeeDial One  |  crm.rupeedial.com  |  Confidential - for loan processing only", M, PAGE_H - 7.5);
+      d.text("RupeeOne  |  crm.rupeedial.com  |  Confidential - for loan processing only", M, PAGE_H - 7.5);
       d.text(`Page ${i} of ${pages}`, PAGE_W - M, PAGE_H - 7.5, { align: "right" });
     }
     d.save(filename);

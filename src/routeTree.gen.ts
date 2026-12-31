@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as OverviewRouteImport } from './routes/overview'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as BecomePartnerRouteImport } from './routes/become-partner'
 import { Route as AuthRouteImport } from './routes/auth'
@@ -26,36 +27,47 @@ import { Route as DashboardUploadLeadsRouteImport } from './routes/dashboard.upl
 import { Route as DashboardTrainingRouteImport } from './routes/dashboard.training'
 import { Route as DashboardSubmissionsRouteImport } from './routes/dashboard.submissions'
 import { Route as DashboardSettingsRouteImport } from './routes/dashboard.settings'
+import { Route as DashboardRudraRouteImport } from './routes/dashboard.rudra'
 import { Route as DashboardRewardsRouteImport } from './routes/dashboard.rewards'
 import { Route as DashboardProfileRouteImport } from './routes/dashboard.profile'
+import { Route as DashboardPerformanceRouteImport } from './routes/dashboard.performance'
 import { Route as DashboardNetworkRouteImport } from './routes/dashboard.network'
 import { Route as DashboardMyLeadsRouteImport } from './routes/dashboard.my-leads'
 import { Route as DashboardMarketingRouteImport } from './routes/dashboard.marketing'
 import { Route as DashboardLosExecutiveRouteImport } from './routes/dashboard.los-executive'
 import { Route as DashboardLosAnalyticsRouteImport } from './routes/dashboard.los-analytics'
+import { Route as DashboardLendersRouteImport } from './routes/dashboard.lenders'
 import { Route as DashboardLearnRouteImport } from './routes/dashboard.learn'
 import { Route as DashboardLeaderboardRouteImport } from './routes/dashboard.leaderboard'
 import { Route as DashboardLeadboardRouteImport } from './routes/dashboard.leadboard'
 import { Route as DashboardInvoiceApprovalsRouteImport } from './routes/dashboard.invoice-approvals'
 import { Route as DashboardHrmsRouteImport } from './routes/dashboard.hrms'
+import { Route as DashboardFinanceRouteImport } from './routes/dashboard.finance'
+import { Route as DashboardEmiRouteImport } from './routes/dashboard.emi'
 import { Route as DashboardEarningsRouteImport } from './routes/dashboard.earnings'
 import { Route as DashboardCommunityRouteImport } from './routes/dashboard.community'
 import { Route as DashboardCommissionsRouteImport } from './routes/dashboard.commissions'
 import { Route as DashboardCertificatesRouteImport } from './routes/dashboard.certificates'
 import { Route as DashboardCasesRouteImport } from './routes/dashboard.cases'
+import { Route as DashboardCareersRouteImport } from './routes/dashboard.careers'
 import { Route as DashboardCallsRouteImport } from './routes/dashboard.calls'
+import { Route as DashboardCallersRouteImport } from './routes/dashboard.callers'
+import { Route as DashboardCallFloorRouteImport } from './routes/dashboard.call-floor'
 import { Route as DashboardBillingRouteImport } from './routes/dashboard.billing'
 import { Route as DashboardAutomationRouteImport } from './routes/dashboard.automation'
 import { Route as ApplySlugRouteImport } from './routes/apply.$slug'
+import { Route as DashboardRudraIndexRouteImport } from './routes/dashboard.rudra.index'
 import { Route as DashboardMarketingIndexRouteImport } from './routes/dashboard.marketing.index'
 import { Route as DashboardHrmsIndexRouteImport } from './routes/dashboard.hrms.index'
 import { Route as DashboardBusinessIndexRouteImport } from './routes/dashboard.business.index'
+import { Route as DashboardRudraSlugRouteImport } from './routes/dashboard.rudra.$slug'
 import { Route as DashboardMarketingWhatsappRouteImport } from './routes/dashboard.marketing.whatsapp'
 import { Route as DashboardMarketingReferralRouteImport } from './routes/dashboard.marketing.referral'
 import { Route as DashboardMarketingReelsRouteImport } from './routes/dashboard.marketing.reels'
 import { Route as DashboardMarketingPostsRouteImport } from './routes/dashboard.marketing.posts'
 import { Route as DashboardMarketingOneclickRouteImport } from './routes/dashboard.marketing.oneclick'
 import { Route as DashboardMarketingCardRouteImport } from './routes/dashboard.marketing.card'
+import { Route as DashboardLearnSlugRouteImport } from './routes/dashboard.learn.$slug'
 import { Route as DashboardHrmsPayrollRouteImport } from './routes/dashboard.hrms.payroll'
 import { Route as DashboardHrmsMeRouteImport } from './routes/dashboard.hrms.me'
 import { Route as DashboardHrmsLeavesRouteImport } from './routes/dashboard.hrms.leaves'
@@ -76,6 +88,7 @@ import { Route as DashboardAdminMarketingRouteImport } from './routes/dashboard.
 import { Route as DashboardAdminLeadsRouteImport } from './routes/dashboard.admin.leads'
 import { Route as DashboardAdminControlRouteImport } from './routes/dashboard.admin.control'
 import { Route as DashboardAdminCommissionsRouteImport } from './routes/dashboard.admin.commissions'
+import { Route as DashboardAdminCallQueueRouteImport } from './routes/dashboard.admin.call-queue'
 import { Route as DashboardAdminBillingRouteImport } from './routes/dashboard.admin.billing'
 import { Route as DashboardHrmsPayslipsIndexRouteImport } from './routes/dashboard.hrms.payslips.index'
 import { Route as DashboardMyLeadsIdApplyRouteImport } from './routes/dashboard.my-leads.$id.apply'
@@ -85,6 +98,11 @@ import { Route as DashboardHrmsEmployeesIdRouteImport } from './routes/dashboard
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OverviewRoute = OverviewRouteImport.update({
+  id: '/overview',
+  path: '/overview',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DashboardRoute = DashboardRouteImport.update({
@@ -167,6 +185,11 @@ const DashboardSettingsRoute = DashboardSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => DashboardRoute,
 } as any)
+const DashboardRudraRoute = DashboardRudraRouteImport.update({
+  id: '/rudra',
+  path: '/rudra',
+  getParentRoute: () => DashboardRoute,
+} as any)
 const DashboardRewardsRoute = DashboardRewardsRouteImport.update({
   id: '/rewards',
   path: '/rewards',
@@ -175,6 +198,11 @@ const DashboardRewardsRoute = DashboardRewardsRouteImport.update({
 const DashboardProfileRoute = DashboardProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardPerformanceRoute = DashboardPerformanceRouteImport.update({
+  id: '/performance',
+  path: '/performance',
   getParentRoute: () => DashboardRoute,
 } as any)
 const DashboardNetworkRoute = DashboardNetworkRouteImport.update({
@@ -200,6 +228,11 @@ const DashboardLosExecutiveRoute = DashboardLosExecutiveRouteImport.update({
 const DashboardLosAnalyticsRoute = DashboardLosAnalyticsRouteImport.update({
   id: '/los-analytics',
   path: '/los-analytics',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardLendersRoute = DashboardLendersRouteImport.update({
+  id: '/lenders',
+  path: '/lenders',
   getParentRoute: () => DashboardRoute,
 } as any)
 const DashboardLearnRoute = DashboardLearnRouteImport.update({
@@ -228,6 +261,16 @@ const DashboardHrmsRoute = DashboardHrmsRouteImport.update({
   path: '/hrms',
   getParentRoute: () => DashboardRoute,
 } as any)
+const DashboardFinanceRoute = DashboardFinanceRouteImport.update({
+  id: '/finance',
+  path: '/finance',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardEmiRoute = DashboardEmiRouteImport.update({
+  id: '/emi',
+  path: '/emi',
+  getParentRoute: () => DashboardRoute,
+} as any)
 const DashboardEarningsRoute = DashboardEarningsRouteImport.update({
   id: '/earnings',
   path: '/earnings',
@@ -253,9 +296,24 @@ const DashboardCasesRoute = DashboardCasesRouteImport.update({
   path: '/cases',
   getParentRoute: () => DashboardRoute,
 } as any)
+const DashboardCareersRoute = DashboardCareersRouteImport.update({
+  id: '/careers',
+  path: '/careers',
+  getParentRoute: () => DashboardRoute,
+} as any)
 const DashboardCallsRoute = DashboardCallsRouteImport.update({
   id: '/calls',
   path: '/calls',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardCallersRoute = DashboardCallersRouteImport.update({
+  id: '/callers',
+  path: '/callers',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardCallFloorRoute = DashboardCallFloorRouteImport.update({
+  id: '/call-floor',
+  path: '/call-floor',
   getParentRoute: () => DashboardRoute,
 } as any)
 const DashboardBillingRoute = DashboardBillingRouteImport.update({
@@ -273,6 +331,11 @@ const ApplySlugRoute = ApplySlugRouteImport.update({
   path: '/apply/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DashboardRudraIndexRoute = DashboardRudraIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => DashboardRudraRoute,
+} as any)
 const DashboardMarketingIndexRoute = DashboardMarketingIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -287,6 +350,11 @@ const DashboardBusinessIndexRoute = DashboardBusinessIndexRouteImport.update({
   id: '/business/',
   path: '/business/',
   getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardRudraSlugRoute = DashboardRudraSlugRouteImport.update({
+  id: '/$slug',
+  path: '/$slug',
+  getParentRoute: () => DashboardRudraRoute,
 } as any)
 const DashboardMarketingWhatsappRoute =
   DashboardMarketingWhatsappRouteImport.update({
@@ -320,6 +388,11 @@ const DashboardMarketingCardRoute = DashboardMarketingCardRouteImport.update({
   id: '/card',
   path: '/card',
   getParentRoute: () => DashboardMarketingRoute,
+} as any)
+const DashboardLearnSlugRoute = DashboardLearnSlugRouteImport.update({
+  id: '/$slug',
+  path: '/$slug',
+  getParentRoute: () => DashboardLearnRoute,
 } as any)
 const DashboardHrmsPayrollRoute = DashboardHrmsPayrollRouteImport.update({
   id: '/payroll',
@@ -424,6 +497,11 @@ const DashboardAdminCommissionsRoute =
     path: '/admin/commissions',
     getParentRoute: () => DashboardRoute,
   } as any)
+const DashboardAdminCallQueueRoute = DashboardAdminCallQueueRouteImport.update({
+  id: '/admin/call-queue',
+  path: '/admin/call-queue',
+  getParentRoute: () => DashboardRoute,
+} as any)
 const DashboardAdminBillingRoute = DashboardAdminBillingRouteImport.update({
   id: '/admin/billing',
   path: '/admin/billing',
@@ -457,28 +535,37 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/become-partner': typeof BecomePartnerRoute
   '/dashboard': typeof DashboardRouteWithChildren
+  '/overview': typeof OverviewRoute
   '/reset-password': typeof ResetPasswordRoute
   '/apply/$slug': typeof ApplySlugRoute
   '/dashboard/automation': typeof DashboardAutomationRoute
   '/dashboard/billing': typeof DashboardBillingRoute
+  '/dashboard/call-floor': typeof DashboardCallFloorRoute
+  '/dashboard/callers': typeof DashboardCallersRoute
   '/dashboard/calls': typeof DashboardCallsRoute
+  '/dashboard/careers': typeof DashboardCareersRoute
   '/dashboard/cases': typeof DashboardCasesRoute
   '/dashboard/certificates': typeof DashboardCertificatesRoute
   '/dashboard/commissions': typeof DashboardCommissionsRoute
   '/dashboard/community': typeof DashboardCommunityRoute
   '/dashboard/earnings': typeof DashboardEarningsRoute
+  '/dashboard/emi': typeof DashboardEmiRoute
+  '/dashboard/finance': typeof DashboardFinanceRoute
   '/dashboard/hrms': typeof DashboardHrmsRouteWithChildren
   '/dashboard/invoice-approvals': typeof DashboardInvoiceApprovalsRoute
   '/dashboard/leadboard': typeof DashboardLeadboardRoute
   '/dashboard/leaderboard': typeof DashboardLeaderboardRoute
-  '/dashboard/learn': typeof DashboardLearnRoute
+  '/dashboard/learn': typeof DashboardLearnRouteWithChildren
+  '/dashboard/lenders': typeof DashboardLendersRoute
   '/dashboard/los-analytics': typeof DashboardLosAnalyticsRoute
   '/dashboard/los-executive': typeof DashboardLosExecutiveRoute
   '/dashboard/marketing': typeof DashboardMarketingRouteWithChildren
   '/dashboard/my-leads': typeof DashboardMyLeadsRouteWithChildren
   '/dashboard/network': typeof DashboardNetworkRoute
+  '/dashboard/performance': typeof DashboardPerformanceRoute
   '/dashboard/profile': typeof DashboardProfileRoute
   '/dashboard/rewards': typeof DashboardRewardsRoute
+  '/dashboard/rudra': typeof DashboardRudraRouteWithChildren
   '/dashboard/settings': typeof DashboardSettingsRoute
   '/dashboard/submissions': typeof DashboardSubmissionsRoute
   '/dashboard/training': typeof DashboardTrainingRoute
@@ -492,6 +579,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/': typeof DashboardIndexRoute
   '/learn-earn/': typeof LearnEarnIndexRoute
   '/dashboard/admin/billing': typeof DashboardAdminBillingRoute
+  '/dashboard/admin/call-queue': typeof DashboardAdminCallQueueRoute
   '/dashboard/admin/commissions': typeof DashboardAdminCommissionsRoute
   '/dashboard/admin/control': typeof DashboardAdminControlRoute
   '/dashboard/admin/leads': typeof DashboardAdminLeadsRoute
@@ -512,15 +600,18 @@ export interface FileRoutesByFullPath {
   '/dashboard/hrms/leaves': typeof DashboardHrmsLeavesRoute
   '/dashboard/hrms/me': typeof DashboardHrmsMeRoute
   '/dashboard/hrms/payroll': typeof DashboardHrmsPayrollRoute
+  '/dashboard/learn/$slug': typeof DashboardLearnSlugRoute
   '/dashboard/marketing/card': typeof DashboardMarketingCardRoute
   '/dashboard/marketing/oneclick': typeof DashboardMarketingOneclickRoute
   '/dashboard/marketing/posts': typeof DashboardMarketingPostsRoute
   '/dashboard/marketing/reels': typeof DashboardMarketingReelsRoute
   '/dashboard/marketing/referral': typeof DashboardMarketingReferralRoute
   '/dashboard/marketing/whatsapp': typeof DashboardMarketingWhatsappRoute
+  '/dashboard/rudra/$slug': typeof DashboardRudraSlugRoute
   '/dashboard/business/': typeof DashboardBusinessIndexRoute
   '/dashboard/hrms/': typeof DashboardHrmsIndexRoute
   '/dashboard/marketing/': typeof DashboardMarketingIndexRoute
+  '/dashboard/rudra/': typeof DashboardRudraIndexRoute
   '/dashboard/hrms/employees/$id': typeof DashboardHrmsEmployeesIdRoute
   '/dashboard/hrms/payslips/$id': typeof DashboardHrmsPayslipsIdRoute
   '/dashboard/my-leads/$id/apply': typeof DashboardMyLeadsIdApplyRoute
@@ -530,24 +621,32 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/become-partner': typeof BecomePartnerRoute
+  '/overview': typeof OverviewRoute
   '/reset-password': typeof ResetPasswordRoute
   '/apply/$slug': typeof ApplySlugRoute
   '/dashboard/automation': typeof DashboardAutomationRoute
   '/dashboard/billing': typeof DashboardBillingRoute
+  '/dashboard/call-floor': typeof DashboardCallFloorRoute
+  '/dashboard/callers': typeof DashboardCallersRoute
   '/dashboard/calls': typeof DashboardCallsRoute
+  '/dashboard/careers': typeof DashboardCareersRoute
   '/dashboard/cases': typeof DashboardCasesRoute
   '/dashboard/certificates': typeof DashboardCertificatesRoute
   '/dashboard/commissions': typeof DashboardCommissionsRoute
   '/dashboard/community': typeof DashboardCommunityRoute
   '/dashboard/earnings': typeof DashboardEarningsRoute
+  '/dashboard/emi': typeof DashboardEmiRoute
+  '/dashboard/finance': typeof DashboardFinanceRoute
   '/dashboard/invoice-approvals': typeof DashboardInvoiceApprovalsRoute
   '/dashboard/leadboard': typeof DashboardLeadboardRoute
   '/dashboard/leaderboard': typeof DashboardLeaderboardRoute
-  '/dashboard/learn': typeof DashboardLearnRoute
+  '/dashboard/learn': typeof DashboardLearnRouteWithChildren
+  '/dashboard/lenders': typeof DashboardLendersRoute
   '/dashboard/los-analytics': typeof DashboardLosAnalyticsRoute
   '/dashboard/los-executive': typeof DashboardLosExecutiveRoute
   '/dashboard/my-leads': typeof DashboardMyLeadsRouteWithChildren
   '/dashboard/network': typeof DashboardNetworkRoute
+  '/dashboard/performance': typeof DashboardPerformanceRoute
   '/dashboard/profile': typeof DashboardProfileRoute
   '/dashboard/rewards': typeof DashboardRewardsRoute
   '/dashboard/settings': typeof DashboardSettingsRoute
@@ -563,6 +662,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof DashboardIndexRoute
   '/learn-earn': typeof LearnEarnIndexRoute
   '/dashboard/admin/billing': typeof DashboardAdminBillingRoute
+  '/dashboard/admin/call-queue': typeof DashboardAdminCallQueueRoute
   '/dashboard/admin/commissions': typeof DashboardAdminCommissionsRoute
   '/dashboard/admin/control': typeof DashboardAdminControlRoute
   '/dashboard/admin/leads': typeof DashboardAdminLeadsRoute
@@ -583,15 +683,18 @@ export interface FileRoutesByTo {
   '/dashboard/hrms/leaves': typeof DashboardHrmsLeavesRoute
   '/dashboard/hrms/me': typeof DashboardHrmsMeRoute
   '/dashboard/hrms/payroll': typeof DashboardHrmsPayrollRoute
+  '/dashboard/learn/$slug': typeof DashboardLearnSlugRoute
   '/dashboard/marketing/card': typeof DashboardMarketingCardRoute
   '/dashboard/marketing/oneclick': typeof DashboardMarketingOneclickRoute
   '/dashboard/marketing/posts': typeof DashboardMarketingPostsRoute
   '/dashboard/marketing/reels': typeof DashboardMarketingReelsRoute
   '/dashboard/marketing/referral': typeof DashboardMarketingReferralRoute
   '/dashboard/marketing/whatsapp': typeof DashboardMarketingWhatsappRoute
+  '/dashboard/rudra/$slug': typeof DashboardRudraSlugRoute
   '/dashboard/business': typeof DashboardBusinessIndexRoute
   '/dashboard/hrms': typeof DashboardHrmsIndexRoute
   '/dashboard/marketing': typeof DashboardMarketingIndexRoute
+  '/dashboard/rudra': typeof DashboardRudraIndexRoute
   '/dashboard/hrms/employees/$id': typeof DashboardHrmsEmployeesIdRoute
   '/dashboard/hrms/payslips/$id': typeof DashboardHrmsPayslipsIdRoute
   '/dashboard/my-leads/$id/apply': typeof DashboardMyLeadsIdApplyRoute
@@ -603,28 +706,37 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/become-partner': typeof BecomePartnerRoute
   '/dashboard': typeof DashboardRouteWithChildren
+  '/overview': typeof OverviewRoute
   '/reset-password': typeof ResetPasswordRoute
   '/apply/$slug': typeof ApplySlugRoute
   '/dashboard/automation': typeof DashboardAutomationRoute
   '/dashboard/billing': typeof DashboardBillingRoute
+  '/dashboard/call-floor': typeof DashboardCallFloorRoute
+  '/dashboard/callers': typeof DashboardCallersRoute
   '/dashboard/calls': typeof DashboardCallsRoute
+  '/dashboard/careers': typeof DashboardCareersRoute
   '/dashboard/cases': typeof DashboardCasesRoute
   '/dashboard/certificates': typeof DashboardCertificatesRoute
   '/dashboard/commissions': typeof DashboardCommissionsRoute
   '/dashboard/community': typeof DashboardCommunityRoute
   '/dashboard/earnings': typeof DashboardEarningsRoute
+  '/dashboard/emi': typeof DashboardEmiRoute
+  '/dashboard/finance': typeof DashboardFinanceRoute
   '/dashboard/hrms': typeof DashboardHrmsRouteWithChildren
   '/dashboard/invoice-approvals': typeof DashboardInvoiceApprovalsRoute
   '/dashboard/leadboard': typeof DashboardLeadboardRoute
   '/dashboard/leaderboard': typeof DashboardLeaderboardRoute
-  '/dashboard/learn': typeof DashboardLearnRoute
+  '/dashboard/learn': typeof DashboardLearnRouteWithChildren
+  '/dashboard/lenders': typeof DashboardLendersRoute
   '/dashboard/los-analytics': typeof DashboardLosAnalyticsRoute
   '/dashboard/los-executive': typeof DashboardLosExecutiveRoute
   '/dashboard/marketing': typeof DashboardMarketingRouteWithChildren
   '/dashboard/my-leads': typeof DashboardMyLeadsRouteWithChildren
   '/dashboard/network': typeof DashboardNetworkRoute
+  '/dashboard/performance': typeof DashboardPerformanceRoute
   '/dashboard/profile': typeof DashboardProfileRoute
   '/dashboard/rewards': typeof DashboardRewardsRoute
+  '/dashboard/rudra': typeof DashboardRudraRouteWithChildren
   '/dashboard/settings': typeof DashboardSettingsRoute
   '/dashboard/submissions': typeof DashboardSubmissionsRoute
   '/dashboard/training': typeof DashboardTrainingRoute
@@ -638,6 +750,7 @@ export interface FileRoutesById {
   '/dashboard/': typeof DashboardIndexRoute
   '/learn-earn/': typeof LearnEarnIndexRoute
   '/dashboard/admin/billing': typeof DashboardAdminBillingRoute
+  '/dashboard/admin/call-queue': typeof DashboardAdminCallQueueRoute
   '/dashboard/admin/commissions': typeof DashboardAdminCommissionsRoute
   '/dashboard/admin/control': typeof DashboardAdminControlRoute
   '/dashboard/admin/leads': typeof DashboardAdminLeadsRoute
@@ -658,15 +771,18 @@ export interface FileRoutesById {
   '/dashboard/hrms/leaves': typeof DashboardHrmsLeavesRoute
   '/dashboard/hrms/me': typeof DashboardHrmsMeRoute
   '/dashboard/hrms/payroll': typeof DashboardHrmsPayrollRoute
+  '/dashboard/learn/$slug': typeof DashboardLearnSlugRoute
   '/dashboard/marketing/card': typeof DashboardMarketingCardRoute
   '/dashboard/marketing/oneclick': typeof DashboardMarketingOneclickRoute
   '/dashboard/marketing/posts': typeof DashboardMarketingPostsRoute
   '/dashboard/marketing/reels': typeof DashboardMarketingReelsRoute
   '/dashboard/marketing/referral': typeof DashboardMarketingReferralRoute
   '/dashboard/marketing/whatsapp': typeof DashboardMarketingWhatsappRoute
+  '/dashboard/rudra/$slug': typeof DashboardRudraSlugRoute
   '/dashboard/business/': typeof DashboardBusinessIndexRoute
   '/dashboard/hrms/': typeof DashboardHrmsIndexRoute
   '/dashboard/marketing/': typeof DashboardMarketingIndexRoute
+  '/dashboard/rudra/': typeof DashboardRudraIndexRoute
   '/dashboard/hrms/employees/$id': typeof DashboardHrmsEmployeesIdRoute
   '/dashboard/hrms/payslips/$id': typeof DashboardHrmsPayslipsIdRoute
   '/dashboard/my-leads/$id/apply': typeof DashboardMyLeadsIdApplyRoute
@@ -679,28 +795,37 @@ export interface FileRouteTypes {
     | '/auth'
     | '/become-partner'
     | '/dashboard'
+    | '/overview'
     | '/reset-password'
     | '/apply/$slug'
     | '/dashboard/automation'
     | '/dashboard/billing'
+    | '/dashboard/call-floor'
+    | '/dashboard/callers'
     | '/dashboard/calls'
+    | '/dashboard/careers'
     | '/dashboard/cases'
     | '/dashboard/certificates'
     | '/dashboard/commissions'
     | '/dashboard/community'
     | '/dashboard/earnings'
+    | '/dashboard/emi'
+    | '/dashboard/finance'
     | '/dashboard/hrms'
     | '/dashboard/invoice-approvals'
     | '/dashboard/leadboard'
     | '/dashboard/leaderboard'
     | '/dashboard/learn'
+    | '/dashboard/lenders'
     | '/dashboard/los-analytics'
     | '/dashboard/los-executive'
     | '/dashboard/marketing'
     | '/dashboard/my-leads'
     | '/dashboard/network'
+    | '/dashboard/performance'
     | '/dashboard/profile'
     | '/dashboard/rewards'
+    | '/dashboard/rudra'
     | '/dashboard/settings'
     | '/dashboard/submissions'
     | '/dashboard/training'
@@ -714,6 +839,7 @@ export interface FileRouteTypes {
     | '/dashboard/'
     | '/learn-earn/'
     | '/dashboard/admin/billing'
+    | '/dashboard/admin/call-queue'
     | '/dashboard/admin/commissions'
     | '/dashboard/admin/control'
     | '/dashboard/admin/leads'
@@ -734,15 +860,18 @@ export interface FileRouteTypes {
     | '/dashboard/hrms/leaves'
     | '/dashboard/hrms/me'
     | '/dashboard/hrms/payroll'
+    | '/dashboard/learn/$slug'
     | '/dashboard/marketing/card'
     | '/dashboard/marketing/oneclick'
     | '/dashboard/marketing/posts'
     | '/dashboard/marketing/reels'
     | '/dashboard/marketing/referral'
     | '/dashboard/marketing/whatsapp'
+    | '/dashboard/rudra/$slug'
     | '/dashboard/business/'
     | '/dashboard/hrms/'
     | '/dashboard/marketing/'
+    | '/dashboard/rudra/'
     | '/dashboard/hrms/employees/$id'
     | '/dashboard/hrms/payslips/$id'
     | '/dashboard/my-leads/$id/apply'
@@ -752,24 +881,32 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/become-partner'
+    | '/overview'
     | '/reset-password'
     | '/apply/$slug'
     | '/dashboard/automation'
     | '/dashboard/billing'
+    | '/dashboard/call-floor'
+    | '/dashboard/callers'
     | '/dashboard/calls'
+    | '/dashboard/careers'
     | '/dashboard/cases'
     | '/dashboard/certificates'
     | '/dashboard/commissions'
     | '/dashboard/community'
     | '/dashboard/earnings'
+    | '/dashboard/emi'
+    | '/dashboard/finance'
     | '/dashboard/invoice-approvals'
     | '/dashboard/leadboard'
     | '/dashboard/leaderboard'
     | '/dashboard/learn'
+    | '/dashboard/lenders'
     | '/dashboard/los-analytics'
     | '/dashboard/los-executive'
     | '/dashboard/my-leads'
     | '/dashboard/network'
+    | '/dashboard/performance'
     | '/dashboard/profile'
     | '/dashboard/rewards'
     | '/dashboard/settings'
@@ -785,6 +922,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/learn-earn'
     | '/dashboard/admin/billing'
+    | '/dashboard/admin/call-queue'
     | '/dashboard/admin/commissions'
     | '/dashboard/admin/control'
     | '/dashboard/admin/leads'
@@ -805,15 +943,18 @@ export interface FileRouteTypes {
     | '/dashboard/hrms/leaves'
     | '/dashboard/hrms/me'
     | '/dashboard/hrms/payroll'
+    | '/dashboard/learn/$slug'
     | '/dashboard/marketing/card'
     | '/dashboard/marketing/oneclick'
     | '/dashboard/marketing/posts'
     | '/dashboard/marketing/reels'
     | '/dashboard/marketing/referral'
     | '/dashboard/marketing/whatsapp'
+    | '/dashboard/rudra/$slug'
     | '/dashboard/business'
     | '/dashboard/hrms'
     | '/dashboard/marketing'
+    | '/dashboard/rudra'
     | '/dashboard/hrms/employees/$id'
     | '/dashboard/hrms/payslips/$id'
     | '/dashboard/my-leads/$id/apply'
@@ -824,28 +965,37 @@ export interface FileRouteTypes {
     | '/auth'
     | '/become-partner'
     | '/dashboard'
+    | '/overview'
     | '/reset-password'
     | '/apply/$slug'
     | '/dashboard/automation'
     | '/dashboard/billing'
+    | '/dashboard/call-floor'
+    | '/dashboard/callers'
     | '/dashboard/calls'
+    | '/dashboard/careers'
     | '/dashboard/cases'
     | '/dashboard/certificates'
     | '/dashboard/commissions'
     | '/dashboard/community'
     | '/dashboard/earnings'
+    | '/dashboard/emi'
+    | '/dashboard/finance'
     | '/dashboard/hrms'
     | '/dashboard/invoice-approvals'
     | '/dashboard/leadboard'
     | '/dashboard/leaderboard'
     | '/dashboard/learn'
+    | '/dashboard/lenders'
     | '/dashboard/los-analytics'
     | '/dashboard/los-executive'
     | '/dashboard/marketing'
     | '/dashboard/my-leads'
     | '/dashboard/network'
+    | '/dashboard/performance'
     | '/dashboard/profile'
     | '/dashboard/rewards'
+    | '/dashboard/rudra'
     | '/dashboard/settings'
     | '/dashboard/submissions'
     | '/dashboard/training'
@@ -859,6 +1009,7 @@ export interface FileRouteTypes {
     | '/dashboard/'
     | '/learn-earn/'
     | '/dashboard/admin/billing'
+    | '/dashboard/admin/call-queue'
     | '/dashboard/admin/commissions'
     | '/dashboard/admin/control'
     | '/dashboard/admin/leads'
@@ -879,15 +1030,18 @@ export interface FileRouteTypes {
     | '/dashboard/hrms/leaves'
     | '/dashboard/hrms/me'
     | '/dashboard/hrms/payroll'
+    | '/dashboard/learn/$slug'
     | '/dashboard/marketing/card'
     | '/dashboard/marketing/oneclick'
     | '/dashboard/marketing/posts'
     | '/dashboard/marketing/reels'
     | '/dashboard/marketing/referral'
     | '/dashboard/marketing/whatsapp'
+    | '/dashboard/rudra/$slug'
     | '/dashboard/business/'
     | '/dashboard/hrms/'
     | '/dashboard/marketing/'
+    | '/dashboard/rudra/'
     | '/dashboard/hrms/employees/$id'
     | '/dashboard/hrms/payslips/$id'
     | '/dashboard/my-leads/$id/apply'
@@ -899,6 +1053,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   BecomePartnerRoute: typeof BecomePartnerRoute
   DashboardRoute: typeof DashboardRouteWithChildren
+  OverviewRoute: typeof OverviewRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   ApplySlugRoute: typeof ApplySlugRoute
   LearnEarnSlugRoute: typeof LearnEarnSlugRoute
@@ -914,6 +1069,13 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/overview': {
+      id: '/overview'
+      path: '/overview'
+      fullPath: '/overview'
+      preLoaderRoute: typeof OverviewRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dashboard': {
@@ -1028,6 +1190,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardSettingsRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/dashboard/rudra': {
+      id: '/dashboard/rudra'
+      path: '/rudra'
+      fullPath: '/dashboard/rudra'
+      preLoaderRoute: typeof DashboardRudraRouteImport
+      parentRoute: typeof DashboardRoute
+    }
     '/dashboard/rewards': {
       id: '/dashboard/rewards'
       path: '/rewards'
@@ -1040,6 +1209,13 @@ declare module '@tanstack/react-router' {
       path: '/profile'
       fullPath: '/dashboard/profile'
       preLoaderRoute: typeof DashboardProfileRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/performance': {
+      id: '/dashboard/performance'
+      path: '/performance'
+      fullPath: '/dashboard/performance'
+      preLoaderRoute: typeof DashboardPerformanceRouteImport
       parentRoute: typeof DashboardRoute
     }
     '/dashboard/network': {
@@ -1077,6 +1253,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardLosAnalyticsRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/dashboard/lenders': {
+      id: '/dashboard/lenders'
+      path: '/lenders'
+      fullPath: '/dashboard/lenders'
+      preLoaderRoute: typeof DashboardLendersRouteImport
+      parentRoute: typeof DashboardRoute
+    }
     '/dashboard/learn': {
       id: '/dashboard/learn'
       path: '/learn'
@@ -1110,6 +1293,20 @@ declare module '@tanstack/react-router' {
       path: '/hrms'
       fullPath: '/dashboard/hrms'
       preLoaderRoute: typeof DashboardHrmsRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/finance': {
+      id: '/dashboard/finance'
+      path: '/finance'
+      fullPath: '/dashboard/finance'
+      preLoaderRoute: typeof DashboardFinanceRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/emi': {
+      id: '/dashboard/emi'
+      path: '/emi'
+      fullPath: '/dashboard/emi'
+      preLoaderRoute: typeof DashboardEmiRouteImport
       parentRoute: typeof DashboardRoute
     }
     '/dashboard/earnings': {
@@ -1147,11 +1344,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardCasesRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/dashboard/careers': {
+      id: '/dashboard/careers'
+      path: '/careers'
+      fullPath: '/dashboard/careers'
+      preLoaderRoute: typeof DashboardCareersRouteImport
+      parentRoute: typeof DashboardRoute
+    }
     '/dashboard/calls': {
       id: '/dashboard/calls'
       path: '/calls'
       fullPath: '/dashboard/calls'
       preLoaderRoute: typeof DashboardCallsRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/callers': {
+      id: '/dashboard/callers'
+      path: '/callers'
+      fullPath: '/dashboard/callers'
+      preLoaderRoute: typeof DashboardCallersRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/call-floor': {
+      id: '/dashboard/call-floor'
+      path: '/call-floor'
+      fullPath: '/dashboard/call-floor'
+      preLoaderRoute: typeof DashboardCallFloorRouteImport
       parentRoute: typeof DashboardRoute
     }
     '/dashboard/billing': {
@@ -1175,6 +1393,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApplySlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/dashboard/rudra/': {
+      id: '/dashboard/rudra/'
+      path: '/'
+      fullPath: '/dashboard/rudra/'
+      preLoaderRoute: typeof DashboardRudraIndexRouteImport
+      parentRoute: typeof DashboardRudraRoute
+    }
     '/dashboard/marketing/': {
       id: '/dashboard/marketing/'
       path: '/'
@@ -1195,6 +1420,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/dashboard/business/'
       preLoaderRoute: typeof DashboardBusinessIndexRouteImport
       parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/rudra/$slug': {
+      id: '/dashboard/rudra/$slug'
+      path: '/$slug'
+      fullPath: '/dashboard/rudra/$slug'
+      preLoaderRoute: typeof DashboardRudraSlugRouteImport
+      parentRoute: typeof DashboardRudraRoute
     }
     '/dashboard/marketing/whatsapp': {
       id: '/dashboard/marketing/whatsapp'
@@ -1237,6 +1469,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/dashboard/marketing/card'
       preLoaderRoute: typeof DashboardMarketingCardRouteImport
       parentRoute: typeof DashboardMarketingRoute
+    }
+    '/dashboard/learn/$slug': {
+      id: '/dashboard/learn/$slug'
+      path: '/$slug'
+      fullPath: '/dashboard/learn/$slug'
+      preLoaderRoute: typeof DashboardLearnSlugRouteImport
+      parentRoute: typeof DashboardLearnRoute
     }
     '/dashboard/hrms/payroll': {
       id: '/dashboard/hrms/payroll'
@@ -1378,6 +1617,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardAdminCommissionsRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/dashboard/admin/call-queue': {
+      id: '/dashboard/admin/call-queue'
+      path: '/admin/call-queue'
+      fullPath: '/dashboard/admin/call-queue'
+      preLoaderRoute: typeof DashboardAdminCallQueueRouteImport
+      parentRoute: typeof DashboardRoute
+    }
     '/dashboard/admin/billing': {
       id: '/dashboard/admin/billing'
       path: '/admin/billing'
@@ -1444,6 +1690,18 @@ const DashboardHrmsRouteWithChildren = DashboardHrmsRoute._addFileChildren(
   DashboardHrmsRouteChildren,
 )
 
+interface DashboardLearnRouteChildren {
+  DashboardLearnSlugRoute: typeof DashboardLearnSlugRoute
+}
+
+const DashboardLearnRouteChildren: DashboardLearnRouteChildren = {
+  DashboardLearnSlugRoute: DashboardLearnSlugRoute,
+}
+
+const DashboardLearnRouteWithChildren = DashboardLearnRoute._addFileChildren(
+  DashboardLearnRouteChildren,
+)
+
 interface DashboardMarketingRouteChildren {
   DashboardMarketingCardRoute: typeof DashboardMarketingCardRoute
   DashboardMarketingOneclickRoute: typeof DashboardMarketingOneclickRoute
@@ -1478,27 +1736,49 @@ const DashboardMyLeadsRouteChildren: DashboardMyLeadsRouteChildren = {
 const DashboardMyLeadsRouteWithChildren =
   DashboardMyLeadsRoute._addFileChildren(DashboardMyLeadsRouteChildren)
 
+interface DashboardRudraRouteChildren {
+  DashboardRudraSlugRoute: typeof DashboardRudraSlugRoute
+  DashboardRudraIndexRoute: typeof DashboardRudraIndexRoute
+}
+
+const DashboardRudraRouteChildren: DashboardRudraRouteChildren = {
+  DashboardRudraSlugRoute: DashboardRudraSlugRoute,
+  DashboardRudraIndexRoute: DashboardRudraIndexRoute,
+}
+
+const DashboardRudraRouteWithChildren = DashboardRudraRoute._addFileChildren(
+  DashboardRudraRouteChildren,
+)
+
 interface DashboardRouteChildren {
   DashboardAutomationRoute: typeof DashboardAutomationRoute
   DashboardBillingRoute: typeof DashboardBillingRoute
+  DashboardCallFloorRoute: typeof DashboardCallFloorRoute
+  DashboardCallersRoute: typeof DashboardCallersRoute
   DashboardCallsRoute: typeof DashboardCallsRoute
+  DashboardCareersRoute: typeof DashboardCareersRoute
   DashboardCasesRoute: typeof DashboardCasesRoute
   DashboardCertificatesRoute: typeof DashboardCertificatesRoute
   DashboardCommissionsRoute: typeof DashboardCommissionsRoute
   DashboardCommunityRoute: typeof DashboardCommunityRoute
   DashboardEarningsRoute: typeof DashboardEarningsRoute
+  DashboardEmiRoute: typeof DashboardEmiRoute
+  DashboardFinanceRoute: typeof DashboardFinanceRoute
   DashboardHrmsRoute: typeof DashboardHrmsRouteWithChildren
   DashboardInvoiceApprovalsRoute: typeof DashboardInvoiceApprovalsRoute
   DashboardLeadboardRoute: typeof DashboardLeadboardRoute
   DashboardLeaderboardRoute: typeof DashboardLeaderboardRoute
-  DashboardLearnRoute: typeof DashboardLearnRoute
+  DashboardLearnRoute: typeof DashboardLearnRouteWithChildren
+  DashboardLendersRoute: typeof DashboardLendersRoute
   DashboardLosAnalyticsRoute: typeof DashboardLosAnalyticsRoute
   DashboardLosExecutiveRoute: typeof DashboardLosExecutiveRoute
   DashboardMarketingRoute: typeof DashboardMarketingRouteWithChildren
   DashboardMyLeadsRoute: typeof DashboardMyLeadsRouteWithChildren
   DashboardNetworkRoute: typeof DashboardNetworkRoute
+  DashboardPerformanceRoute: typeof DashboardPerformanceRoute
   DashboardProfileRoute: typeof DashboardProfileRoute
   DashboardRewardsRoute: typeof DashboardRewardsRoute
+  DashboardRudraRoute: typeof DashboardRudraRouteWithChildren
   DashboardSettingsRoute: typeof DashboardSettingsRoute
   DashboardSubmissionsRoute: typeof DashboardSubmissionsRoute
   DashboardTrainingRoute: typeof DashboardTrainingRoute
@@ -1508,6 +1788,7 @@ interface DashboardRouteChildren {
   DashboardWorkspaceRoute: typeof DashboardWorkspaceRoute
   DashboardIndexRoute: typeof DashboardIndexRoute
   DashboardAdminBillingRoute: typeof DashboardAdminBillingRoute
+  DashboardAdminCallQueueRoute: typeof DashboardAdminCallQueueRoute
   DashboardAdminCommissionsRoute: typeof DashboardAdminCommissionsRoute
   DashboardAdminControlRoute: typeof DashboardAdminControlRoute
   DashboardAdminLeadsRoute: typeof DashboardAdminLeadsRoute
@@ -1529,24 +1810,32 @@ interface DashboardRouteChildren {
 const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardAutomationRoute: DashboardAutomationRoute,
   DashboardBillingRoute: DashboardBillingRoute,
+  DashboardCallFloorRoute: DashboardCallFloorRoute,
+  DashboardCallersRoute: DashboardCallersRoute,
   DashboardCallsRoute: DashboardCallsRoute,
+  DashboardCareersRoute: DashboardCareersRoute,
   DashboardCasesRoute: DashboardCasesRoute,
   DashboardCertificatesRoute: DashboardCertificatesRoute,
   DashboardCommissionsRoute: DashboardCommissionsRoute,
   DashboardCommunityRoute: DashboardCommunityRoute,
   DashboardEarningsRoute: DashboardEarningsRoute,
+  DashboardEmiRoute: DashboardEmiRoute,
+  DashboardFinanceRoute: DashboardFinanceRoute,
   DashboardHrmsRoute: DashboardHrmsRouteWithChildren,
   DashboardInvoiceApprovalsRoute: DashboardInvoiceApprovalsRoute,
   DashboardLeadboardRoute: DashboardLeadboardRoute,
   DashboardLeaderboardRoute: DashboardLeaderboardRoute,
-  DashboardLearnRoute: DashboardLearnRoute,
+  DashboardLearnRoute: DashboardLearnRouteWithChildren,
+  DashboardLendersRoute: DashboardLendersRoute,
   DashboardLosAnalyticsRoute: DashboardLosAnalyticsRoute,
   DashboardLosExecutiveRoute: DashboardLosExecutiveRoute,
   DashboardMarketingRoute: DashboardMarketingRouteWithChildren,
   DashboardMyLeadsRoute: DashboardMyLeadsRouteWithChildren,
   DashboardNetworkRoute: DashboardNetworkRoute,
+  DashboardPerformanceRoute: DashboardPerformanceRoute,
   DashboardProfileRoute: DashboardProfileRoute,
   DashboardRewardsRoute: DashboardRewardsRoute,
+  DashboardRudraRoute: DashboardRudraRouteWithChildren,
   DashboardSettingsRoute: DashboardSettingsRoute,
   DashboardSubmissionsRoute: DashboardSubmissionsRoute,
   DashboardTrainingRoute: DashboardTrainingRoute,
@@ -1556,6 +1845,7 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardWorkspaceRoute: DashboardWorkspaceRoute,
   DashboardIndexRoute: DashboardIndexRoute,
   DashboardAdminBillingRoute: DashboardAdminBillingRoute,
+  DashboardAdminCallQueueRoute: DashboardAdminCallQueueRoute,
   DashboardAdminCommissionsRoute: DashboardAdminCommissionsRoute,
   DashboardAdminControlRoute: DashboardAdminControlRoute,
   DashboardAdminLeadsRoute: DashboardAdminLeadsRoute,
@@ -1583,6 +1873,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   BecomePartnerRoute: BecomePartnerRoute,
   DashboardRoute: DashboardRouteWithChildren,
+  OverviewRoute: OverviewRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   ApplySlugRoute: ApplySlugRoute,
   LearnEarnSlugRoute: LearnEarnSlugRoute,

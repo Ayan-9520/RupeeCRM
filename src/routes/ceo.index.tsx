@@ -15,7 +15,7 @@ import { isPlatformAdmin } from "@/lib/role-access";
 import { getAdminOverview, type AdminOverview } from "@/lib/python-api";
 
 export const Route = createFileRoute("/ceo/")({
-  head: () => ({ meta: [{ title: "CEO Overview — RupeeDial One" }] }),
+  head: () => ({ meta: [{ title: "CEO Overview — RupeeOne" }] }),
   component: CeoOverview,
 });
 

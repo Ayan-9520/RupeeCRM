@@ -87,8 +87,8 @@ def main() -> None:
             status, body = call("GET", "/api/rudra/overview", token=token)
             if allowed:
                 payload = json.loads(body) if status == 200 else {}
-                check(f"{role} can open RUDRA overview", status == 200 and payload.get("live_business_data") is False)
-                check(f"{role} overview has no fabricated totals", "total_leads" not in payload)
+                check(f"{role} can open RUDRA overview", status == 200 and payload.get("live_business_data") is True)
+                check(f"{role} overview has live totals", isinstance(payload.get("metrics", {}).get("total_leads"), int))
             else:
                 check(f"{role} is blocked from RUDRA overview", status == 403)
 

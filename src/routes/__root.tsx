@@ -27,9 +27,9 @@ function NotFoundComponent() {
 }
 
 const META = {
-  title: "RupeeDial One",
+  title: "RupeeOne",
   description:
-    "RupeeDial One CRM — buy website leads, edit full form details, and run New → Disbursed for every loan product.",
+    "RupeeOne CRM — buy website leads, edit full form details, and run New → Disbursed for every loan product.",
 };
 
 function useDocumentMeta() {

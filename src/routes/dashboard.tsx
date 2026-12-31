@@ -3,7 +3,7 @@ import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { RoleGuard } from "@/components/dashboard/RoleGuard";
 
 export const Route = createFileRoute("/dashboard")({
-  head: () => ({ meta: [{ title: "Dashboard — RupeeDial One" }] }),
+  head: () => ({ meta: [{ title: "Dashboard — RupeeOne" }] }),
   component: DashboardLayout,
 });
 

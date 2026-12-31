@@ -7,7 +7,7 @@ import {
 import { listMyLeads, patchMyLead, type CrmPurchase } from "@/lib/python-api";
 
 export const Route = createFileRoute("/dashboard/my-leads/$id/apply")({
-  head: () => ({ meta: [{ title: "Apply — RupeeDial One" }] }),
+  head: () => ({ meta: [{ title: "Apply — RupeeOne" }] }),
   component: ApplyPage,
   errorComponent: ({ error }) => (
     <div className="max-w-2xl mx-auto p-8 rounded-2xl border border-destructive/40 bg-destructive/5">

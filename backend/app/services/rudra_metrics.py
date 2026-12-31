@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from sqlalchemy import func
+from sqlalchemy import func, text
 from sqlalchemy.orm import Session
 
 from app.models import CustomerDocument, Lead, LeadPurchase, LoanCase, PayoutRequest
+from app.services.rudra_channels import channel_bucket, lead_channel, stored_or_computed
 from app.services.rudra_finance import finance_snapshot
 
 CLOSED_CASE_STAGES = {"cancelled", "rejected"}
@@ -20,22 +21,20 @@ def _count(query) -> int:
 
 
 def _calls_completed(db: Session) -> int:
-    total = 0
-    for (notes,) in db.query(LeadPurchase.notes).all():
-        if any(isinstance(note, dict) and note.get("kind") == "disposition" for note in (notes or [])):
-            total += 1
-    return total
-
-
-def channel_bucket(lead_source: str | None, partner_user_id) -> str:
-    source = (lead_source or "").strip().lower()
-    if "rudra" in source:
-        return "rudra_direct"
-    if source in {"self", "self business", "direct", "sales", "human", "zsm", "asm"}:
-        return "human_direct"
-    if partner_user_id or source in {"connector", "dsa", "partner", ""}:
-        return "dsa_partner"
-    return "unattributed"
+    total = db.execute(
+        text(
+            """
+            SELECT COUNT(*)
+            FROM lead_purchases
+            WHERE EXISTS (
+                SELECT 1
+                FROM jsonb_array_elements(COALESCE(notes, '[]'::jsonb)) AS note
+                WHERE note->>'kind' = 'disposition'
+            )
+            """
+        )
+    ).scalar()
+    return int(total or 0)
 
 
 def live_metrics(db: Session) -> dict:
@@ -53,24 +52,47 @@ def live_metrics(db: Session) -> dict:
         db.query(func.count(LoanCase.id)).filter(LoanCase.stage.notin_(tuple(CLOSED_CASE_STAGES | {"draft"})))
     )
     logins = _count(db.query(func.count(LoanCase.id)).filter(LoanCase.stage.in_(tuple(LOGIN_STAGES))))
-    disbursed_cases = db.query(LoanCase).filter(LoanCase.stage.in_(tuple(DISBURSED_STAGES))).all()
-    disbursement_amount = float(sum(float(row.sanctioned_amount or row.loan_amount or 0) for row in disbursed_cases))
+    disbursed_filter = LoanCase.stage.in_(tuple(DISBURSED_STAGES))
+    disbursements = _count(db.query(func.count(LoanCase.id)).filter(disbursed_filter))
+    disbursement_amount = float(
+        db.query(func.coalesce(func.sum(func.coalesce(LoanCase.sanctioned_amount, LoanCase.loan_amount)), 0))
+        .filter(disbursed_filter)
+        .scalar()
+        or 0
+    )
     pending_documents = _count(
         db.query(func.count(CustomerDocument.id)).filter(CustomerDocument.status.in_(("pending", "rejected", "missing")))
     )
     finance = finance_snapshot(db)
 
     channels = {
-        "rudra_direct": {"cases": 0, "disbursed_amount": 0.0},
-        "human_direct": {"cases": 0, "disbursed_amount": 0.0},
-        "dsa_partner": {"cases": 0, "disbursed_amount": 0.0},
-        "unattributed": {"cases": 0, "disbursed_amount": 0.0},
+        "rudra_direct": {"cases": 0, "disbursed_amount": 0.0, "leads": 0},
+        "human_direct": {"cases": 0, "disbursed_amount": 0.0, "leads": 0},
+        "dsa_partner": {"cases": 0, "disbursed_amount": 0.0, "leads": 0},
+        "unclassified": {"cases": 0, "disbursed_amount": 0.0, "leads": 0},
     }
-    for case in db.query(LoanCase).all():
-        bucket = channel_bucket(case.lead_source, case.partner_user_id)
-        channels[bucket]["cases"] += 1
-        if case.stage in DISBURSED_STAGES:
-            channels[bucket]["disbursed_amount"] += float(case.sanctioned_amount or case.loan_amount or 0)
+    case_amount = func.coalesce(func.nullif(LoanCase.sanctioned_amount, 0), LoanCase.loan_amount, 0)
+    for stored, lead_source, partner_user_id, stage, cases, amount in (
+        db.query(
+            LoanCase.business_channel,
+            LoanCase.lead_source,
+            LoanCase.partner_user_id,
+            LoanCase.stage,
+            func.count(LoanCase.id),
+            func.coalesce(func.sum(case_amount), 0),
+        )
+        .group_by(LoanCase.business_channel, LoanCase.lead_source, LoanCase.partner_user_id, LoanCase.stage)
+        .all()
+    ):
+        bucket = stored_or_computed(stored, channel_bucket(lead_source, partner_user_id))
+        channels[bucket]["cases"] += int(cases or 0)
+        if stage in DISBURSED_STAGES:
+            channels[bucket]["disbursed_amount"] += float(amount or 0)
+    for stored, source, leads in (
+        db.query(Lead.business_channel, Lead.source, func.count(Lead.id)).group_by(Lead.business_channel, Lead.source).all()
+    ):
+        bucket = stored_or_computed(stored, lead_channel(source))
+        channels[bucket]["leads"] += int(leads or 0)
 
     return {
         "connected": True,
@@ -81,7 +103,7 @@ def live_metrics(db: Session) -> dict:
         "calls_completed": _calls_completed(db),
         "active_cases": active_cases,
         "logins": logins,
-        "disbursements": len(disbursed_cases),
+        "disbursements": disbursements,
         "disbursement_amount": disbursement_amount,
         "pending_documents": pending_documents,
         "commission_revenue": finance["commission_revenue"],

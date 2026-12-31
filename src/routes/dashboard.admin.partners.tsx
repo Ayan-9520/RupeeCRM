@@ -11,7 +11,7 @@ import {
 } from "@/lib/partners";
 
 export const Route = createFileRoute("/dashboard/admin/partners")({
-  head: () => ({ meta: [{ title: "Partner Applications — RupeeDial One" }] }),
+  head: () => ({ meta: [{ title: "Partner Applications — RupeeOne" }] }),
   component: AdminPartnersPage,
 });
 

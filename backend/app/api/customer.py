@@ -30,6 +30,7 @@ class EligibilityIn(BaseModel):
     documents: list[str] = Field(default_factory=list)
     website_lead_id: str | None = None
     ref_code: str | None = None
+    accept_consent: bool = False
 
 
 @router.post("/api/public/eligibility", dependencies=[Depends(require_public_api_key)])
@@ -41,12 +42,15 @@ def public_eligibility(
     check_rate_limit(request, limit=20, window_sec=60, scope="customer")
     if not body.email.strip() or "@" not in body.email:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Email is required")
-    lead, password = save_eligibility_application(db, body.model_dump())
+    if not body.accept_consent:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Consent is required")
+    lead, account_created, password_emailed = save_eligibility_application(db, body.model_dump())
     return {
         "success": True,
         "lead_id": lead.website_lead_id or str(lead.id),
         "email": body.email.strip().lower(),
-        "temporary_password": password,
+        "account_created": account_created,
+        "password_emailed": password_emailed,
     }
 
 

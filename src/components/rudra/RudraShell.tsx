@@ -1,10 +1,21 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
+import { getRudraSettings } from "@/lib/python-api";
 import { RUDRA_MODULES } from "@/lib/rudra";
 import "@/components/rudra/rudra.css";
 
 export function RudraShell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
+  const [badge, setBadge] = useState("Supervised · external actions off");
+
+  useEffect(() => {
+    getRudraSettings()
+      .then((data) => {
+        if (data.paused) setBadge("Paused · external actions off");
+        else setBadge(`${data.mode[0].toUpperCase()}${data.mode.slice(1)} · external actions off`);
+      })
+      .catch(() => setBadge("Supervised · external actions off"));
+  }, [pathname]);
 
   return (
     <div className="mx-auto max-w-7xl space-y-5">
@@ -21,7 +32,7 @@ export function RudraShell({ children }: { children: ReactNode }) {
             </div>
           </div>
           <div className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold">
-            Supervised · external actions off
+            {badge}
           </div>
         </div>
       </div>

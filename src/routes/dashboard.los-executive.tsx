@@ -4,7 +4,7 @@ import { Loader2, BarChart3, Users, Target, Briefcase } from "lucide-react";
 import { listCrmLeads, listCrmPartners, listMyLeads } from "@/lib/python-api";
 
 export const Route = createFileRoute("/dashboard/los-executive")({
-  head: () => ({ meta: [{ title: "Executive Analytics — RupeeDial One" }] }),
+  head: () => ({ meta: [{ title: "Executive Analytics — RupeeOne" }] }),
   component: LosExecutivePage,
 });
 

@@ -61,7 +61,7 @@ export function downloadInvoicePdf(input: InvoicePdfInput) {
   doc.setTextColor(255, 255, 255);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(11);
-  doc.text("RUPEEDIAL ONE", 14, 8);
+  doc.text("RUPEEONE", 14, 8);
   doc.text(title, pageWidth - 14, 8, { align: "right" });
 
   doc.setTextColor(20, 40, 28);

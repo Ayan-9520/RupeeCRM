@@ -20,6 +20,10 @@
   animation: rudra-pulse 2.4s ease-in-out infinite;
 }
 
+.rudra-agent-live {
+  animation: rudra-fade 1.6s ease-in-out infinite alternate;
+}
+
 .rudra-fade {
   animation: rudra-fade 280ms ease-out;
 }
@@ -36,7 +40,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .rudra-pulse,
-  .rudra-fade {
+  .rudra-fade,
+  .rudra-agent-live {
     animation: none;
   }
 }

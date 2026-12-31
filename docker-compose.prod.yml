@@ -20,18 +20,66 @@ services:
     restart: unless-stopped
     env_file:
       - ./backend/.env
-    environment:
-      DATABASE_URL: postgresql+psycopg://rupeedial:${POSTGRES_PASSWORD}@db:5432/rupeedial_crm
-      DOCUMENT_STORAGE_DIR: /data/customer-documents
     volumes:
       - customer_documents:/data/customer-documents
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://rupeedial:${POSTGRES_PASSWORD}@db:5432/rupeedial_crm
+      DOCUMENT_STORAGE_DIR: /data/customer-documents
+      REDIS_URL: redis://redis:6379/0
     command: >
       sh -c "alembic upgrade head &&
              python -m app.seed &&
              uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips='*'"
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  worker:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    environment:
+      DATABASE_URL: postgresql+psycopg://rupeedial:${POSTGRES_PASSWORD}@db:5432/rupeedial_crm
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      api:
+        condition: service_started
+    command: celery -A app.workers.celery_app.celery worker --loglevel=info --concurrency=2
+
+  beat:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    environment:
+      DATABASE_URL: postgresql+psycopg://rupeedial:${POSTGRES_PASSWORD}@db:5432/rupeedial_crm
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      api:
+        condition: service_started
+    command: celery -A app.workers.celery_app.celery beat --loglevel=info
 
   web:
     build:

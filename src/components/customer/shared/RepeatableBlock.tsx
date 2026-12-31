@@ -7,7 +7,7 @@ export function RepeatableBlock({
   index,
   onRemove,
   children,
-  defaultOpen = false,
+  defaultOpen = true,
 }: {
   title: string;
   index: number;

@@ -7,7 +7,7 @@ import { MarketingUpgradeGate } from "@/components/marketing/MarketingUpgradeGat
 import { loadAttendance, loadLeaves, monthKey } from "@/lib/hrms-local";
 
 export const Route = createFileRoute("/dashboard/hrms/me")({
-  head: () => ({ meta: [{ title: "My HR — RupeeDial One" }] }),
+  head: () => ({ meta: [{ title: "My HR — RupeeOne" }] }),
   component: MyHrPage,
 });
 

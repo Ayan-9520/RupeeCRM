@@ -53,6 +53,8 @@ def main() -> None:
     check("rudra source stays on rudra channel", channel_bucket("RUDRA Direct", None) == "rudra_direct")
     check("self source stays on human channel", channel_bucket("Self Business", None) == "human_direct")
     check("connector stays on dsa channel", channel_bucket("Connector", uuid.uuid4()) == "dsa_partner")
+    check("missing source is unclassified", channel_bucket("", None) == "unclassified")
+    check("unknown source is unclassified", channel_bucket("website", None) == "unclassified")
     parsed = interpret("Prepare a DSA onboarding campaign")
     check("dsa campaign requires approval", parsed["requires_approval"] is True)
     check("mis command is internal", interpret("Generate monthly MIS")["requires_approval"] is False)
@@ -86,8 +88,17 @@ def main() -> None:
 
         status, body = call("POST", "/api/rudra/commands", token=token, payload={"command": "Generate monthly MIS"})
         task = json.loads(body) if status == 200 else {}
+        if task.get("id") and task.get("status") in {"queued", "running"}:
+            for _ in range(25):
+                poll_status, poll_body = call("GET", f"/api/rudra/tasks/{task['id']}", token=token)
+                task = json.loads(poll_body) if poll_status == 200 else task
+                if task.get("status") not in {"queued", "running"}:
+                    break
+                import time
+                time.sleep(0.3)
         check("mis command completes internally", status == 200 and task.get("status") == "completed")
         check("mis result is deterministic", (task.get("result") or {}).get("calculation") == "deterministic")
+        check("mis result is rule-based", (task.get("result") or {}).get("engine") == "rule_based")
 
         status, body = call("POST", "/api/rudra/commands", token=token, payload={"command": "Prepare a DSA onboarding campaign"})
         held = json.loads(body) if status == 200 else {}

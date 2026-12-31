@@ -67,6 +67,7 @@ class Lead(Base):
     score: Mapped[str] = mapped_column(String(20), nullable=False, default="cold")
     price: Mapped[float] = mapped_column(Float, nullable=False, default=0)
     source: Mapped[str | None] = mapped_column(String(80), nullable=True, index=True)
+    business_channel: Mapped[str] = mapped_column(String(40), nullable=False, default="unclassified", index=True)
     utm_source: Mapped[str | None] = mapped_column(String(120), nullable=True)
     utm_medium: Mapped[str | None] = mapped_column(String(120), nullable=True)
     utm_campaign: Mapped[str | None] = mapped_column(String(120), nullable=True)
@@ -385,6 +386,7 @@ class LoanCase(Base):
     flag: Mapped[str] = mapped_column(String(40), nullable=False, default="")
     loan_type: Mapped[str] = mapped_column(String(40), nullable=False, default="LAP")
     lead_source: Mapped[str] = mapped_column(String(40), nullable=False, default="Connector")
+    business_channel: Mapped[str] = mapped_column(String(40), nullable=False, default="unclassified", index=True)
     partner_code: Mapped[str] = mapped_column(String(40), nullable=False, default="")
     partner_name: Mapped[str] = mapped_column(String(200), nullable=False, default="")
     partner_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True, index=True)
@@ -1187,6 +1189,9 @@ class RudraTask(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    parent_task_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    handoff_from_agent: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    queued_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class RudraApproval(Base):
@@ -1215,3 +1220,559 @@ class RudraAudit(Base):
     entity_id: Mapped[str | None] = mapped_column(String(80), nullable=True)
     detail: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+
+class RudraAgent(Base):
+    __tablename__ = "rudra_agents"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    title: Mapped[str] = mapped_column(String(80), nullable=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    status: Mapped[str] = mapped_column(String(30), nullable=False, default="idle")
+    last_task_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class RudraSchedule(Base):
+    __tablename__ = "rudra_schedules"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    name: Mapped[str] = mapped_column(String(80), unique=True, nullable=False)
+    intent: Mapped[str] = mapped_column(String(60), nullable=False)
+    command_text: Mapped[str] = mapped_column(String(200), nullable=False)
+    interval_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=1440)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    next_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RudraHandoff(Base):
+    __tablename__ = "rudra_handoffs"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    from_task_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    to_task_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    from_agent: Mapped[str] = mapped_column(String(40), nullable=False)
+    to_agent: Mapped[str] = mapped_column(String(40), nullable=False)
+    reason: Mapped[str] = mapped_column(String(200), nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RudraCampaign(Base):
+    __tablename__ = "rudra_campaigns"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    product: Mapped[str] = mapped_column(String(40), nullable=False, default="lap", index=True)
+    platform: Mapped[str] = mapped_column(String(40), nullable=False, default="manual")
+    status: Mapped[str] = mapped_column(String(30), nullable=False, default="draft", index=True)
+    campaign_ext_id: Mapped[str] = mapped_column(String(80), nullable=False, default="")
+    adset_id: Mapped[str] = mapped_column(String(80), nullable=False, default="")
+    ad_id: Mapped[str] = mapped_column(String(80), nullable=False, default="")
+    lead_source: Mapped[str] = mapped_column(String(80), nullable=False, default="rudra_campaign")
+    budget: Mapped[float] = mapped_column(Numeric(14, 2), nullable=False, default=0)
+    target_leads: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    target_cpl: Mapped[float] = mapped_column(Numeric(14, 2), nullable=False, default=0)
+    creative_brief: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    impressions: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    clicks: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    impressions_source: Mapped[str] = mapped_column(String(20), nullable=False, default="unavailable")
+    clicks_source: Mapped[str] = mapped_column(String(20), nullable=False, default="unavailable")
+    spend_source: Mapped[str] = mapped_column(String(20), nullable=False, default="unavailable")
+    created_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class RudraCampaignLead(Base):
+    __tablename__ = "rudra_campaign_leads"
+    __table_args__ = (UniqueConstraint("campaign_id", "lead_id", name="uq_rudra_campaign_leads_campaign_lead"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    campaign_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, index=True)
+    lead_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, index=True)
+    platform: Mapped[str] = mapped_column(String(40), nullable=False, default="manual")
+    campaign_ext_id: Mapped[str] = mapped_column(String(80), nullable=False, default="")
+    adset_id: Mapped[str] = mapped_column(String(80), nullable=False, default="")
+    ad_id: Mapped[str] = mapped_column(String(80), nullable=False, default="")
+    leadgen_id: Mapped[str] = mapped_column(String(80), nullable=False, default="", index=True)
+    consent: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    consent_source: Mapped[str] = mapped_column(String(40), nullable=False, default="manual")
+    data_origin: Mapped[str] = mapped_column(String(20), nullable=False, default="manual")
+    duplicate: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RudraCampaignExpense(Base):
+    __tablename__ = "rudra_campaign_expenses"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    campaign_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, index=True)
+    amount: Mapped[float] = mapped_column(Numeric(14, 2), nullable=False)
+    spent_on: Mapped[date] = mapped_column(Date, nullable=False)
+    note: Mapped[str] = mapped_column(String(240), nullable=False, default="")
+    data_origin: Mapped[str] = mapped_column(String(20), nullable=False, default="manual")
+    created_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RudraMetaEvent(Base):
+    __tablename__ = "rudra_meta_events"
+    __table_args__ = (UniqueConstraint("event_key", name="uq_rudra_meta_events_event_key"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    event_key: Mapped[str] = mapped_column(String(160), nullable=False)
+    platform: Mapped[str] = mapped_column(String(40), nullable=False)
+    status: Mapped[str] = mapped_column(String(30), nullable=False, default="received", index=True)
+    payload: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    campaign_ext_id: Mapped[str] = mapped_column(String(80), nullable=False, default="")
+    adset_id: Mapped[str] = mapped_column(String(80), nullable=False, default="")
+    ad_id: Mapped[str] = mapped_column(String(80), nullable=False, default="")
+    leadgen_id: Mapped[str] = mapped_column(String(80), nullable=False, default="")
+    retry_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    processed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class RudraSyncRun(Base):
+    __tablename__ = "rudra_sync_runs"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    kind: Mapped[str] = mapped_column(String(40), nullable=False)
+    status: Mapped[str] = mapped_column(String(30), nullable=False)
+    detail: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RudraLeadOps(Base):
+    __tablename__ = "rudra_lead_ops"
+    __table_args__ = (UniqueConstraint("lead_id", name="uq_rudra_lead_ops_lead_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    lead_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    owner_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    assigned_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True, index=True)
+    consent: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    consent_source: Mapped[str] = mapped_column(String(40), nullable=False, default="")
+    opt_out: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    opt_out_reason: Mapped[str] = mapped_column(String(200), nullable=False, default="")
+    followup_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    score_points: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    score_label: Mapped[str] = mapped_column(String(20), nullable=False, default="cold")
+    score_factors: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    product_class: Mapped[str] = mapped_column(String(40), nullable=False, default="")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class RudraLeadEvent(Base):
+    __tablename__ = "rudra_lead_events"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    lead_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, index=True)
+    action: Mapped[str] = mapped_column(String(40), nullable=False)
+    detail: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    actor_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RudraLeadTask(Base):
+    __tablename__ = "rudra_lead_tasks"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    lead_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, index=True)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending")
+    assigned_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RudraKnowledge(Base):
+    __tablename__ = "rudra_knowledge"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    product: Mapped[str] = mapped_column(String(40), nullable=False, default="lap", index=True)
+    category: Mapped[str] = mapped_column(String(60), nullable=False)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    tags: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    source_ref: Mapped[str] = mapped_column(String(240), nullable=False, default="")
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="draft", index=True)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    effective_from: Mapped[date | None] = mapped_column(Date, nullable=True)
+    effective_to: Mapped[date | None] = mapped_column(Date, nullable=True)
+    approved_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class RudraKnowledgeVersion(Base):
+    __tablename__ = "rudra_knowledge_versions"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    article_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, index=True)
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    status: Mapped[str] = mapped_column(String(20), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RudraConversation(Base):
+    __tablename__ = "rudra_conversations"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    channel: Mapped[str] = mapped_column(String(40), nullable=False, default="chatbot")
+    language: Mapped[str] = mapped_column(String(20), nullable=False, default="en")
+    phone: Mapped[str] = mapped_column(String(30), nullable=False, default="", index=True)
+    lead_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    consent: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    opt_out: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    product: Mapped[str] = mapped_column(String(40), nullable=False, default="")
+    summary: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    escalated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class RudraMessage(Base):
+    __tablename__ = "rudra_messages"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    conversation_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, index=True)
+    role: Mapped[str] = mapped_column(String(20), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RudraMemory(Base):
+    __tablename__ = "rudra_memory"
+    __table_args__ = (UniqueConstraint("phone", name="uq_rudra_memory_phone"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    phone: Mapped[str] = mapped_column(String(30), nullable=False)
+    lead_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    requirements: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    product_preference: Mapped[str] = mapped_column(String(40), nullable=False, default="")
+    pending_documents: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    followup_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    preferences: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class RudraCalcPolicy(Base):
+    __tablename__ = "rudra_calc_policies"
+    __table_args__ = (UniqueConstraint("product", name="uq_rudra_calc_policies_product"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    product: Mapped[str] = mapped_column(String(40), nullable=False)
+    max_foir: Mapped[float] = mapped_column(Float, nullable=False, default=50)
+    max_ltv: Mapped[float] = mapped_column(Float, nullable=False, default=60)
+    default_rate: Mapped[float] = mapped_column(Float, nullable=False, default=12)
+    default_tenure: Mapped[int] = mapped_column(Integer, nullable=False, default=60)
+    min_income: Mapped[float] = mapped_column(Float, nullable=False, default=0)
+    max_vehicle_age: Mapped[int] = mapped_column(Integer, nullable=False, default=10)
+    notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class RudraCalcRun(Base):
+    __tablename__ = "rudra_calc_runs"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    kind: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    product: Mapped[str] = mapped_column(String(40), nullable=False, default="lap")
+    inputs: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    outputs: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    actor_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RudraDocJob(Base):
+    __tablename__ = "rudra_doc_jobs"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    lead_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True, index=True)
+    product: Mapped[str] = mapped_column(String(40), nullable=False, default="lap")
+    doc_slug: Mapped[str] = mapped_column(String(80), nullable=False, default="")
+    file_name: Mapped[str] = mapped_column(String(200), nullable=False, default="")
+    storage_key: Mapped[str] = mapped_column(String(240), nullable=False, default="")
+    mime_type: Mapped[str] = mapped_column(String(80), nullable=False, default="")
+    file_hash: Mapped[str] = mapped_column(String(64), nullable=False, default="", index=True)
+    file_size: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    status: Mapped[str] = mapped_column(String(40), nullable=False, default="uploaded", index=True)
+    ocr_status: Mapped[str] = mapped_column(String(40), nullable=False, default="pending")
+    extracted_text: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    extracted_fields: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    review_notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    expires_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    duplicate_of: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    authenticity_claimed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    reviewed_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class RudraDocEvent(Base):
+    __tablename__ = "rudra_doc_events"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    job_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, index=True)
+    action: Mapped[str] = mapped_column(String(40), nullable=False)
+    detail: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    actor_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RudraLenderPolicy(Base):
+    __tablename__ = "rudra_lender_policies"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    lender_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    lender_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    product: Mapped[str] = mapped_column(String(40), nullable=False, default="lap", index=True)
+    min_amount: Mapped[float] = mapped_column(Float, nullable=False, default=0)
+    max_amount: Mapped[float] = mapped_column(Float, nullable=False, default=0)
+    rate_min: Mapped[float] = mapped_column(Float, nullable=False, default=0)
+    rate_max: Mapped[float] = mapped_column(Float, nullable=False, default=0)
+    tenure_min: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    tenure_max: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    max_ltv: Mapped[float] = mapped_column(Float, nullable=False, default=0)
+    max_foir: Mapped[float] = mapped_column(Float, nullable=False, default=0)
+    min_income: Mapped[float] = mapped_column(Float, nullable=False, default=0)
+    max_vehicle_age: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    property_types: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    documents: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    cities: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    payout_note: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    tat_days: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    source_ref: Mapped[str] = mapped_column(String(240), nullable=False, default="")
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="draft", index=True)
+    effective_from: Mapped[date | None] = mapped_column(Date, nullable=True)
+    effective_to: Mapped[date | None] = mapped_column(Date, nullable=True)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class RudraMatchRun(Base):
+    __tablename__ = "rudra_match_runs"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    product: Mapped[str] = mapped_column(String(40), nullable=False, default="lap")
+    inputs: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    results: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    actor_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RudraDirectFile(Base):
+    __tablename__ = "rudra_direct_files"
+    __table_args__ = (UniqueConstraint("lead_id", name="uq_rudra_direct_files_lead_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    lead_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    case_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    owner_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    stage: Mapped[str] = mapped_column(String(40), nullable=False, default="received", index=True)
+    product: Mapped[str] = mapped_column(String(40), nullable=False, default="lap")
+    eligibility_done: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    documents_done: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    matching_done: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    login_prepared: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    human_review: Mapped[str] = mapped_column(String(20), nullable=False, default="pending")
+    external_submitted: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    revenue_amount: Mapped[float] = mapped_column(Float, nullable=False, default=0)
+    exception: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    exception_note: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    stage_changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class RudraDirectEvent(Base):
+    __tablename__ = "rudra_direct_events"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    file_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, index=True)
+    action: Mapped[str] = mapped_column(String(40), nullable=False)
+    from_stage: Mapped[str] = mapped_column(String(40), nullable=False, default="")
+    to_stage: Mapped[str] = mapped_column(String(40), nullable=False, default="")
+    detail: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    actor_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RudraDirectTask(Base):
+    __tablename__ = "rudra_direct_tasks"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    file_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, index=True)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    stage: Mapped[str] = mapped_column(String(40), nullable=False, default="")
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending")
+    owner_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RudraPartnerOps(Base):
+    __tablename__ = "rudra_partner_ops"
+    __table_args__ = (UniqueConstraint("application_id", name="uq_rudra_partner_ops_application_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    application_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    checklist: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    agreement_status: Mapped[str] = mapped_column(String(40), nullable=False, default="pending")
+    training_status: Mapped[str] = mapped_column(String(40), nullable=False, default="pending")
+    assessment_score: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    activation_requested: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    support_note: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class RudraExpense(Base):
+    __tablename__ = "rudra_expenses"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    category: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    amount: Mapped[float] = mapped_column(Float, nullable=False, default=0)
+    spent_on: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    channel: Mapped[str] = mapped_column(String(40), nullable=False, default="unclassified")
+    product: Mapped[str] = mapped_column(String(40), nullable=False, default="")
+    campaign_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    note: Mapped[str] = mapped_column(String(240), nullable=False, default="")
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending", index=True)
+    data_origin: Mapped[str] = mapped_column(String(20), nullable=False, default="manual")
+    created_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    reviewed_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RudraClawback(Base):
+    __tablename__ = "rudra_clawbacks"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    case_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    amount: Mapped[float] = mapped_column(Float, nullable=False, default=0)
+    reason: Mapped[str] = mapped_column(String(240), nullable=False, default="")
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="open")
+    created_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RudraBudget(Base):
+    __tablename__ = "rudra_budgets"
+    __table_args__ = (UniqueConstraint("period", "category", name="uq_rudra_budgets_period_category"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    period: Mapped[str] = mapped_column(String(20), nullable=False)
+    category: Mapped[str] = mapped_column(String(40), nullable=False)
+    amount: Mapped[float] = mapped_column(Float, nullable=False, default=0)
+
+
+class RudraPilot(Base):
+    __tablename__ = "rudra_pilot"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    name: Mapped[str] = mapped_column(String(80), nullable=False, default="JFM 2027")
+    start_on: Mapped[date] = mapped_column(Date, nullable=False)
+    end_on: Mapped[date] = mapped_column(Date, nullable=False)
+    products: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    targets: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class RudraReport(Base):
+    __tablename__ = "rudra_reports"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    kind: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    period: Mapped[str] = mapped_column(String(20), nullable=False, default="")
+    payload: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RudraCallScript(Base):
+    __tablename__ = "rudra_call_scripts"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    product: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    title: Mapped[str] = mapped_column(String(160), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="approved")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RudraCallLog(Base):
+    __tablename__ = "rudra_call_logs"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    lead_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, index=True)
+    caller_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True, index=True)
+    kind: Mapped[str] = mapped_column(String(20), nullable=False, default="manual")
+    disposition: Mapped[str] = mapped_column(String(40), nullable=False, default="")
+    interest: Mapped[str] = mapped_column(String(20), nullable=False, default="")
+    note: Mapped[str] = mapped_column(String(400), nullable=False, default="")
+    callback_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    placed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    provider_called: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RudraWaTemplate(Base):
+    __tablename__ = "rudra_wa_templates"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    kind: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    product: Mapped[str] = mapped_column(String(40), nullable=False, default="")
+    title: Mapped[str] = mapped_column(String(160), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="draft", index=True)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    reviewed_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RudraWaMessage(Base):
+    __tablename__ = "rudra_wa_messages"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    lead_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True, index=True)
+    template_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    kind: Mapped[str] = mapped_column(String(40), nullable=False, default="manual")
+    body: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="draft", index=True)
+    consent: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    copied: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    sent: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    provider_called: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    reviewed_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RudraIntegration(Base):
+    __tablename__ = "rudra_integrations"
+    __table_args__ = (UniqueConstraint("provider", name="uq_rudra_integrations_provider"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    provider: Mapped[str] = mapped_column(String(40), nullable=False)
+    mode: Mapped[str] = mapped_column(String(20), nullable=False, default="disconnected")
+    credential_mask: Mapped[str] = mapped_column(String(20), nullable=False, default="")
+    webhook_configured: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    budget_limit: Mapped[float] = mapped_column(Float, nullable=False, default=0)
+    usage_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    last_error: Mapped[str] = mapped_column(String(240), nullable=False, default="")
+    disabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    updated_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+

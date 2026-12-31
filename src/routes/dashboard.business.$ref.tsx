@@ -12,7 +12,7 @@ import {
 } from "@/lib/business-fields";
 
 export const Route = createFileRoute("/dashboard/business/$ref")({
-  head: () => ({ meta: [{ title: "Business Case — RupeeDial One" }] }),
+  head: () => ({ meta: [{ title: "Business Case — RupeeOne" }] }),
   component: BusinessCasePage,
 });
 

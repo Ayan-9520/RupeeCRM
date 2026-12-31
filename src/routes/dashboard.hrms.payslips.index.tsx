@@ -7,7 +7,7 @@ import { MarketingUpgradeGate } from "@/components/marketing/MarketingUpgradeGat
 import { loadPayslips, type PayslipRow } from "@/lib/hrms-local";
 
 export const Route = createFileRoute("/dashboard/hrms/payslips/")({
-  head: () => ({ meta: [{ title: "Payslips — RupeeDial One" }] }),
+  head: () => ({ meta: [{ title: "Payslips — RupeeOne" }] }),
   component: PayslipsPage,
 });
 

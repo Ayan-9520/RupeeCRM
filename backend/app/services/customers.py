@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.core.security import hash_password
 from app.models import Lead, User
 from app.services.leads import create_lead_from_website_payload, normalize_phone
+from app.services.mailer import notify_password_issued
 from app.services.partners import generate_temp_password
 
 RECOMMENDED = {
@@ -58,11 +59,12 @@ def ensure_customer(db: Session, email: str, name: str, phone: str) -> str | Non
     return temp
 
 
-def save_eligibility_application(db: Session, payload: dict) -> tuple[Lead, str | None]:
+def save_eligibility_application(db: Session, payload: dict) -> tuple[Lead, bool, bool]:
     email = (payload.get("email") or "").strip().lower()
     phone = normalize_phone(payload.get("mobile") or payload.get("full_phone") or "")
     name = (payload.get("full_name") or payload.get("applicant_name") or "").strip()
     product = (payload.get("product") or "").strip()
+    consent = bool(payload.get("accept_consent") or payload.get("acceptConsent"))
     details = {
         "employment": payload.get("employment"),
         "existing_emi": payload.get("existing_emi"),
@@ -72,7 +74,7 @@ def save_eligibility_application(db: Session, payload: dict) -> tuple[Lead, str 
         "interest_rate": payload.get("interest_rate"),
         "emi": payload.get("emi"),
         "selected_bank": payload.get("selected_bank"),
-        "consent": True,
+        "consent": consent,
         "application_status": "submitted",
         "documents": payload.get("documents") or [],
         "ref_code": payload.get("ref_code"),
@@ -100,7 +102,10 @@ def save_eligibility_application(db: Session, payload: dict) -> tuple[Lead, str 
         },
     )
     password = ensure_customer(db, email, name, phone) if email else None
-    return lead, password
+    emailed = False
+    if password:
+        emailed = notify_password_issued(email, name, password, "eligibility")
+    return lead, bool(password), emailed
 
 
 def applications_for(db: Session, user: User) -> list[dict]:

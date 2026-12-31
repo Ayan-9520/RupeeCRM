@@ -23,7 +23,7 @@ jobs:
             set -e
             cd /opt/leadflowpro
             git fetch --all
-            git reset --hard origin/main
+            git reset --hard origin/rudra-phase2
             if [ -f backend/.env ] && ! grep -q 'https://pro.rupeedial.com' backend/.env; then
               sed -i 's|^CORS_ORIGINS=\(.*\)|CORS_ORIGINS=\1,https://pro.rupeedial.com|' backend/.env
             fi

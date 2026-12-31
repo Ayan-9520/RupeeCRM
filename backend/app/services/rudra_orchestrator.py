@@ -5,14 +5,40 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, timezone
 
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.models import CustomerDocument, Lead, LeadPurchase, RudraApproval, RudraAudit, RudraSettings, RudraTask, User
+from app.models import (
+    CustomerDocument,
+    Lead,
+    LeadPurchase,
+    RudraAgent,
+    RudraApproval,
+    RudraAudit,
+    RudraHandoff,
+    RudraSettings,
+    RudraTask,
+    User,
+)
 from app.services.rudra_finance import finance_snapshot, reconcile_payouts
 from app.services.rudra_metrics import live_metrics
 
 MODES = {"manual", "simulation", "supervised", "approved"}
 RESTRICTED_WORDS = ("spend", "pay ", "payment", "payout release", "send whatsapp", "place call", "submit to lender", "external")
+MAX_RETRIES = 3
+ADMIN_ROLES = {"admin", "ceo", "super_admin"}
+AGENT_PERMISSIONS = {
+    "campaign": ADMIN_ROLES,
+    "lead": ADMIN_ROLES,
+    "calling": ADMIN_ROLES,
+    "loan": ADMIN_ROLES,
+    "document": ADMIN_ROLES,
+    "lender": ADMIN_ROLES,
+    "login": ADMIN_ROLES,
+    "approval": ADMIN_ROLES,
+    "finance": ADMIN_ROLES,
+    "mis": ADMIN_ROLES,
+}
 
 INTENTS = (
     ("direct_report", ("direct business", "performance report"), "mis", "rudra_direct", False, "internal_report"),
@@ -22,7 +48,12 @@ INTENTS = (
     ("monthly_mis", ("monthly mis", "generate mis", "mis report"), "mis", "company", False, "internal_report"),
     ("payout_recon", ("payout reconciliation", "reconcile payout"), "finance", "company", False, "internal_report"),
     ("campaign_review", ("campaign performance", "review campaign"), "campaign", "company", False, "internal_report"),
+    ("exception_scan", ("exception scan", "scan business exceptions", "scan exceptions"), "mis", "company", False, "internal_report"),
 )
+
+HANDOFFS = {
+    "lead_conversion": ("pending_docs", "Identify pending documents", "document", "Lead conversion finished. Document agent checks pending papers."),
+}
 
 
 def utcnow() -> datetime:
@@ -41,6 +72,13 @@ def audit(db: Session, actor: User | None, action: str, entity_type: str | None 
     )
 
 
+def read_settings(db: Session) -> RudraSettings:
+    row = db.query(RudraSettings).filter(RudraSettings.id == 1).first()
+    if row:
+        return row
+    return RudraSettings(id=1, mode="supervised", paused=False)
+
+
 def settings_row(db: Session) -> RudraSettings:
     row = db.query(RudraSettings).filter(RudraSettings.id == 1).first()
     if row:
@@ -49,6 +87,12 @@ def settings_row(db: Session) -> RudraSettings:
     db.add(row)
     db.flush()
     return row
+
+
+def require_agent_permission(actor: User, agent_id: str) -> None:
+    allowed = AGENT_PERMISSIONS.get(agent_id) or ADMIN_ROLES
+    if actor.role not in allowed:
+        raise PermissionError("This role cannot run that RUDRA agent")
 
 
 def interpret(command: str) -> dict:
@@ -86,7 +130,10 @@ def task_out(task: RudraTask) -> dict:
         "error": task.error,
         "retry_count": task.retry_count,
         "cost_units": float(task.cost_units or 0),
+        "parent_task_id": str(task.parent_task_id) if task.parent_task_id else None,
+        "handoff_from_agent": task.handoff_from_agent,
         "created_at": task.created_at.isoformat() if task.created_at else None,
+        "queued_at": task.queued_at.isoformat() if task.queued_at else None,
         "finished_at": task.finished_at.isoformat() if task.finished_at else None,
     }
 
@@ -147,11 +194,14 @@ def _run_intent(db: Session, task: RudraTask) -> dict:
     if task.intent == "payout_recon":
         return reconcile_payouts(db)
     if task.intent == "campaign_review":
-        return {
-            "title": "Campaign performance",
-            "status": "unavailable",
-            "note": "Campaign spend is not stored in CRM yet. No campaign total was invented.",
-        }
+        from app.services.rudra_campaigns import campaign_review
+
+        return campaign_review(db)
+    if task.intent == "exception_scan":
+        from app.services.rudra_intelligence import exceptions
+
+        rows = exceptions(db)
+        return {"title": "Business exceptions", "count": len(rows), "items": rows, "calculation": "deterministic"}
     if task.intent == "dsa_campaign":
         return {
             "title": "DSA onboarding campaign draft",
@@ -162,12 +212,66 @@ def _run_intent(db: Session, task: RudraTask) -> dict:
     return {"title": "Unrecognised command", "note": "No matching RUDRA intent. No CRM record was changed.", "total_leads": leads}
 
 
+def mark_agent(db: Session, agent_id: str, status: str, task_id: uuid.UUID | None) -> None:
+    row = db.query(RudraAgent).filter(RudraAgent.id == agent_id).first()
+    if not row:
+        return
+    row.status = status
+    row.last_task_id = task_id
+
+
+def maybe_handoff(db: Session, task: RudraTask, actor: User) -> RudraTask | None:
+    spec = HANDOFFS.get(task.intent)
+    if not spec or task.status != "completed":
+        return None
+    intent, command, agent_id, reason = spec
+    existing = db.query(RudraTask).filter(RudraTask.parent_task_id == task.id, RudraTask.intent == intent).first()
+    if existing:
+        return existing
+    child = RudraTask(
+        id=uuid.uuid4(),
+        command_text=command,
+        intent=intent,
+        agent_id=agent_id,
+        channel=task.channel,
+        status="queued",
+        requires_approval=False,
+        created_by=actor.id,
+        parent_task_id=task.id,
+        handoff_from_agent=task.agent_id,
+        queued_at=utcnow(),
+        result={},
+    )
+    db.add(child)
+    db.flush()
+    db.add(
+        RudraHandoff(
+            id=uuid.uuid4(),
+            from_task_id=task.id,
+            to_task_id=child.id,
+            from_agent=task.agent_id,
+            to_agent=agent_id,
+            reason=reason,
+        )
+    )
+    audit(db, actor, "task_handoff", "task", str(child.id), {"from_task_id": str(task.id), "to_agent": agent_id})
+    return child
+
+
 def execute_task(db: Session, task: RudraTask, actor: User) -> RudraTask:
+    require_agent_permission(actor, task.agent_id)
     control = settings_row(db)
     if control.paused:
         task.status = "paused"
         task.error = "Emergency pause is on"
+        mark_agent(db, task.agent_id, "paused", task.id)
         audit(db, actor, "task_paused", "task", str(task.id))
+        return task
+    if int(task.retry_count or 0) > MAX_RETRIES:
+        task.status = "failed"
+        task.error = "Retry limit reached"
+        task.finished_at = utcnow()
+        audit(db, actor, "task_failed", "task", str(task.id), {"error": task.error})
         return task
     if task.requires_approval:
         approval = db.query(RudraApproval).filter(RudraApproval.id == task.approval_id).first() if task.approval_id else None
@@ -178,26 +282,42 @@ def execute_task(db: Session, task: RudraTask, actor: User) -> RudraTask:
     task.status = "running"
     task.started_at = utcnow()
     task.error = None
+    mark_agent(db, task.agent_id, "running", task.id)
     try:
+        db.execute(text("SET LOCAL statement_timeout = '15000'"))
         result = _run_intent(db, task)
+        result = {
+            **result,
+            "engine": "rule_based",
+            "model_powered": False,
+            "calculation": result.get("calculation") or "deterministic",
+        }
         if control.mode == "simulation":
             result = {**result, "simulation": True, "note": (result.get("note") or "") + " Simulation mode: no external action."}
         task.result = result
         task.status = "completed"
         task.finished_at = utcnow()
         task.cost_units = 0
+        mark_agent(db, task.agent_id, "completed", task.id)
         audit(db, actor, "task_completed", "task", str(task.id), {"intent": task.intent, "mode": control.mode})
+        child = maybe_handoff(db, task, actor)
+        if child:
+            from app.services.rudra_queue import redis_available
+
+            if not redis_available():
+                execute_task(db, child, actor)
     except Exception as exc:  # noqa: BLE001
         task.status = "failed"
         task.error = str(exc)
         task.finished_at = utcnow()
+        mark_agent(db, task.agent_id, "failed", task.id)
         audit(db, actor, "task_failed", "task", str(task.id), {"error": str(exc)})
     return task
 
 
 def create_command(db: Session, actor: User, command: str) -> RudraTask:
     parsed = interpret(command)
-    control = settings_row(db)
+    control = read_settings(db)
     task = RudraTask(
         id=uuid.uuid4(),
         command_text=command.strip(),
@@ -233,7 +353,9 @@ def create_command(db: Session, actor: User, command: str) -> RudraTask:
         return task
     if control.mode == "manual":
         return task
-    return execute_task(db, task, actor)
+    from app.services.rudra_queue import dispatch_task
+
+    return dispatch_task(db, task, actor)
 
 
 def decide_approval(db: Session, actor: User, approval_id: uuid.UUID, decision: str, reason: str | None) -> RudraApproval:
@@ -250,7 +372,9 @@ def decide_approval(db: Session, actor: User, approval_id: uuid.UUID, decision: 
     row.decided_at = utcnow()
     task = db.query(RudraTask).filter(RudraTask.id == row.task_id).first() if row.task_id else None
     if decision == "approved" and task:
-        execute_task(db, task, actor)
+        from app.services.rudra_queue import dispatch_task
+
+        dispatch_task(db, task, actor)
         row.execution_result = {
             "task_status": task.status,
             "external_action": False,

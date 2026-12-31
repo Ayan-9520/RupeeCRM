@@ -131,7 +131,7 @@
   --sidebar-ring: #10662A;
 }
 
-/* Force light â€” dark class ignored (RupeeDial One = light only) */
+/* Force light â€” dark class ignored (RupeeOne = light only) */
 .dark {
   --wa-green: #10662A;
   --wa-green-dark: #0D4F20;

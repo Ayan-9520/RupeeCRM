@@ -7,9 +7,7 @@ import {
   adminCancelPlan,
   adminCreditWallet,
   getAdminSubscriptions,
-  listAdminBillingPayments,
   type AdminSubscription,
-  type BillingPaymentRow,
 } from "@/lib/python-api";
 
 export const Route = createFileRoute("/dashboard/admin/billing")({
@@ -21,18 +19,6 @@ type Cycle = "monthly" | "quarterly" | "yearly";
 
 function inr(n: number) {
   return `₹${Math.round(Number(n) || 0).toLocaleString("en-IN")}`;
-}
-
-function when(iso: string | null) {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleString("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "Asia/Kolkata",
-  });
 }
 
 function shortDate(iso: string | null) {
@@ -49,13 +35,11 @@ function AdminBillingPage() {
   const [filter, setFilter] = useState<"all" | "active" | "none">("all");
   const [form, setForm] = useState<{ userId: string; planId: string; cycle: Cycle }>({ userId: "", planId: "", cycle: "monthly" });
   const [credit, setCredit] = useState({ userId: "", amount: "", note: "" });
-  const [payments, setPayments] = useState<BillingPaymentRow[]>([]);
 
   const load = useCallback(async () => {
     try {
-      const [data, paymentRows] = await Promise.all([getAdminSubscriptions(), listAdminBillingPayments().catch(() => [])]);
+      const data = await getAdminSubscriptions();
       setItems(data.items);
-      setPayments(paymentRows);
       setPlans(data.plans);
       setSummary({ active_count: data.active_count, active_value: data.active_value });
       setForm((f) => ({ ...f, planId: f.planId || data.plans[0]?.id || "" }));
@@ -144,7 +128,7 @@ function AdminBillingPage() {
           <CreditCard className="size-6 text-[#10662A]" /> Billing overview
         </h1>
         <p className="mt-1 max-w-2xl text-sm text-[#5c4d72]">
-          Partners pay on their own Billing page. Razorpay confirms the payment, turns the plan on, and adds lead credits. Use the form below only when a bank transfer did not go through Razorpay.
+          Partners pay by UPI or bank transfer. After you confirm the payment, activate their plan here — lead credits are added to their wallet automatically.
         </p>
       </div>
 
@@ -155,7 +139,7 @@ function AdminBillingPage() {
       </div>
 
       <section className="rounded-2xl border border-[#d8ecdd] bg-white p-5">
-        <h2 className="font-semibold text-[#390A5D]">Activate a plan for a bank transfer</h2>
+        <h2 className="font-semibold text-[#390A5D]">Activate a plan after payment</h2>
         <div className="mt-3 grid gap-3 md:grid-cols-[2fr_1fr_1fr_auto]">
           <select
             value={form.userId}
@@ -197,46 +181,6 @@ function AdminBillingPage() {
             {busy === "activate" ? "Activating…" : "Activate"}
           </button>
         </div>
-      </section>
-
-      <section className="rounded-2xl border border-[#d8ecdd] bg-white p-5">
-        <h2 className="font-semibold text-[#390A5D]">Payments</h2>
-        <p className="mt-1 text-xs text-[#5c4d72]">
-          Razorpay payments and confirmed bank transfers both show here, with the date and time.
-        </p>
-        {payments.length === 0 ? (
-          <p className="py-6 text-sm text-[#5c4d72]">No payment recorded yet.</p>
-        ) : (
-          <div className="mt-3 overflow-x-auto">
-            <table className="w-full min-w-[640px] text-left text-sm">
-              <thead>
-                <tr className="border-b border-[#d8ecdd] text-[11px] font-bold uppercase tracking-wide text-[#5c4d72]">
-                  <th className="py-2 pr-3">Date</th>
-                  <th className="py-2 pr-3">Partner</th>
-                  <th className="py-2 pr-3">Description</th>
-                  <th className="py-2 pr-3">Status</th>
-                  <th className="py-2 text-right">Amount</th>
-                </tr>
-              </thead>
-              <tbody>
-                {payments.map((row) => (
-                  <tr key={row.id} className="border-b border-[#eef6f0]">
-                    <td className="py-2.5 pr-3">{when(row.paid_at || row.created_at)}</td>
-                    <td className="py-2.5 pr-3">
-                      <div className="font-medium text-[#390A5D]">{row.partner_name}</div>
-                      <div className="text-xs text-[#5c4d72]">{row.email}</div>
-                    </td>
-                    <td className="py-2.5 pr-3">{row.description}</td>
-                    <td className="py-2.5 pr-3">
-                      <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize ${row.status === "paid" ? "bg-[#E8F7EC] text-[#10662A]" : "bg-amber-50 text-amber-800"}`}>{row.status}</span>
-                    </td>
-                    <td className="py-2.5 text-right font-semibold">{inr(row.amount)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
       </section>
 
       <section className="rounded-2xl border border-[#d8ecdd] bg-white p-5">
