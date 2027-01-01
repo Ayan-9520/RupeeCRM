@@ -33,10 +33,20 @@ from app.models import (
 from app.services.audit import write_audit
 from app.schemas import LeadCreate, LeadListOut, LeadOut
 from app.plans import default_lead_price
+from app.services.lead_access import apply_lead_scope, can_read_lead, is_admin, mask_lead_payload
 from app.services.lead_upload import upload_csv
 from app.services.leads import collapse_same_enquiry, mask_phone, normalize_phone
 
 ADMIN_ROLES = {"ceo", "super_admin", "admin"}
+
+
+def _lead_out(lead: Lead, *, unmasked: bool, admin: bool) -> LeadOut:
+    if not unmasked:
+        return LeadOut.model_validate(mask_lead_payload(lead))
+    payload = LeadOut.model_validate(lead)
+    if not admin:
+        payload.raw_payload = None
+    return payload
 
 router = APIRouter(prefix="/api/leads", tags=["leads"])
 
@@ -50,32 +60,36 @@ def list_leads(
     offset: int = Query(default=0, ge=0),
     board: bool = Query(default=False),
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
+    user: User = Depends(get_current_user),
 ) -> LeadListOut:
-    query = db.query(Lead)
-    if board:
-        query = query.filter(Lead.is_marketplace.is_(True), Lead.sale_available.is_(True), Lead.status == "available")
+    if source == "website" and not is_admin(user):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Website leads are admin only")
+    query = apply_lead_scope(db.query(Lead), db, user, board=board)
     if source:
         query = query.filter(Lead.source == source)
     if product_category:
         query = query.filter(Lead.product_category == product_category)
     if q:
         like = f"%{q.strip()}%"
-        query = query.filter(
-            or_(
-                Lead.applicant_name.ilike(like),
-                Lead.full_phone.ilike(like),
-                Lead.city.ilike(like),
-                Lead.email.ilike(like),
-            )
-        )
+        search_filters = [
+            Lead.applicant_name.ilike(like),
+            Lead.city.ilike(like),
+        ]
+        if is_admin(user) or not board:
+            search_filters.extend([Lead.full_phone.ilike(like), Lead.email.ilike(like)])
+        else:
+            search_filters.append(Lead.masked_phone.ilike(like))
+        query = query.filter(or_(*search_filters))
+    admin = is_admin(user)
     if source == "website" or board:
         rows = collapse_same_enquiry(query.order_by(Lead.created_at.desc()).all())
         total = len(rows)
-        items = rows[offset : offset + limit]
+        page = rows[offset : offset + limit]
+        items = [_lead_out(row, unmasked=admin, admin=admin) for row in page]
         return LeadListOut(items=items, total=total)
     total = query.with_entities(func.count(Lead.id)).scalar() or 0
-    items = query.order_by(Lead.created_at.desc()).offset(offset).limit(limit).all()
+    rows = query.order_by(Lead.created_at.desc()).offset(offset).limit(limit).all()
+    items = [_lead_out(row, unmasked=True, admin=admin) for row in rows]
     return LeadListOut(items=items, total=total)
 
 
@@ -102,12 +116,15 @@ async def upload_leads(
 def get_lead(
     lead_id: UUID,
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
-) -> Lead:
+    user: User = Depends(get_current_user),
+) -> LeadOut:
     lead = db.query(Lead).filter(Lead.id == lead_id).first()
     if not lead:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Lead not found")
-    return lead
+    allowed, unmasked = can_read_lead(db, user, lead)
+    if not allowed:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Lead not found")
+    return _lead_out(lead, unmasked=unmasked, admin=is_admin(user))
 
 
 @router.post("", response_model=LeadOut, status_code=status.HTTP_201_CREATED)
@@ -116,8 +133,8 @@ def create_lead(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> Lead:
-    if body.is_marketplace and user.role not in ADMIN_ROLES:
-        raise HTTPException(status_code=403, detail="Only an admin can add a lead to the leadboard")
+    if user.role not in ADMIN_ROLES:
+        raise HTTPException(status_code=403, detail="Only an admin can create a lead")
     phone = normalize_phone(body.full_phone)
     price = float(body.price or 0) or default_lead_price(body.product_category)
     lead = Lead(

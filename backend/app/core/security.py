@@ -18,13 +18,23 @@ def verify_password(plain: str, hashed: str) -> bool:
     return pwd_context.verify(plain, hashed)
 
 
-def create_access_token(subject: str, extra: dict[str, Any] | None = None) -> str:
+def create_access_token(
+    subject: str,
+    extra: dict[str, Any] | None = None,
+    *,
+    expire_minutes: int | None = None,
+) -> str:
     payload: dict[str, Any] = {"sub": subject}
     if extra:
         payload.update(extra)
-    expire = datetime.now(timezone.utc) + timedelta(minutes=settings.access_token_expire_minutes)
+    minutes = settings.access_token_expire_minutes if expire_minutes is None else expire_minutes
+    expire = datetime.now(timezone.utc) + timedelta(minutes=minutes)
     payload["exp"] = expire
     return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
+
+
+def hash_refresh_token(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
 
 
 def password_fingerprint(password_hash: str) -> str:

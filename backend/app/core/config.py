@@ -8,8 +8,10 @@ class Settings(BaseSettings):
     jwt_secret: str = "change-me"
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 60 * 24 * 7
+    mobile_access_token_expire_minutes: int = 30
+    refresh_token_expire_days: int = 30
     public_lead_api_key: str = "change-me"
-    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:8080,https://rupeedial.com,https://www.rupeedial.com"
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:8080,http://localhost:8081,http://127.0.0.1:8081,http://localhost:19006,https://rupeedial.com,https://www.rupeedial.com"
     admin_email: str = "admin@rupeedial.com"
     admin_password: str = "Admin@12345"
     admin_name: str = "RupeeDial Admin"

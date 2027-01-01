@@ -132,7 +132,7 @@ function DashboardHome() {
       try {
         const [mine, market, billing] = await Promise.all([
           listMyLeads().catch(() => ({ items: [] as CrmPurchase[], total: 0, stages: [] as string[] })),
-          listCrmLeads({ limit: 200 }).catch(() => ({ items: [] as CrmLead[], total: 0 })),
+          listCrmLeads({ limit: 200, board: true }).catch(() => ({ items: [] as CrmLead[], total: 0 })),
           getBillingMe().catch(() => null),
         ]);
 

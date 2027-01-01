@@ -1,4 +1,6 @@
-from uuid import UUID
+import secrets
+from datetime import datetime, timedelta, timezone
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from pydantic import BaseModel, EmailStr, Field
@@ -10,21 +12,47 @@ from app.core.security import (
     create_access_token,
     decode_token,
     hash_password,
+    hash_refresh_token,
     password_fingerprint,
     verify_password,
 )
+from app.services.audit import write_audit
 from app.services.mailer import notify_password_issued, send_email
 from app.services.partners import generate_temp_password, remember_issued_password
 from app.db.session import get_db
-from app.models import User
-from app.schemas import LoginIn, TokenOut, UserOut, UserUpdateIn
+from app.models import AuthSession, User
+from app.schemas import LoginIn, LogoutIn, RefreshIn, TokenOut, UserOut, UserUpdateIn
 from app.api.deps import get_current_user
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 
+def _issue_session(db: Session, user: User, client: str, device_label: str) -> tuple[str, str, int]:
+    mobile = client == "mobile"
+    minutes = settings.mobile_access_token_expire_minutes if mobile else settings.access_token_expire_minutes
+    refresh = secrets.token_urlsafe(48)
+    session = AuthSession(
+        id=uuid4(),
+        user_id=user.id,
+        refresh_token_hash=hash_refresh_token(refresh),
+        device_label=(device_label or "")[:120],
+        client=client[:40],
+        expires_at=datetime.now(timezone.utc) + timedelta(days=settings.refresh_token_expire_days),
+        last_used_at=datetime.now(timezone.utc),
+    )
+    db.add(session)
+    db.flush()
+    extra = {"role": user.role, "email": user.email}
+    if mobile:
+        extra["sid"] = str(session.id)
+    token = create_access_token(str(user.id), extra, expire_minutes=minutes)
+    db.commit()
+    return token, refresh, minutes * 60
+
+
 @router.post("/login", response_model=TokenOut)
-def login(body: LoginIn, db: Session = Depends(get_db)) -> TokenOut:
+def login(body: LoginIn, request: Request, db: Session = Depends(get_db)) -> TokenOut:
+    check_rate_limit(request, limit=10, window_sec=300, scope="login")
     user = db.query(User).filter(User.email == body.email.lower()).first()
     if not user or not verify_password(body.password, user.password_hash):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password")
@@ -46,13 +74,96 @@ def login(body: LoginIn, db: Session = Depends(get_db)) -> TokenOut:
     }
     if user.role not in allowed:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Login not allowed for this role yet")
-    token = create_access_token(str(user.id), {"role": user.role, "email": user.email})
+    client = (body.client or "web").strip().lower() or "web"
+    token, refresh, expires_in = _issue_session(db, user, client, body.device_label or "")
+    write_audit(
+        db,
+        action="login",
+        actor_user_id=user.id,
+        entity_type="user",
+        entity_id=str(user.id),
+        detail={"client": client},
+        commit=True,
+    )
     return TokenOut(
         access_token=token,
         role=user.role,
         full_name=user.full_name,
         email=user.email,
+        refresh_token=refresh,
+        expires_in=expires_in,
     )
+
+
+@router.post("/refresh", response_model=TokenOut)
+def refresh_session(body: RefreshIn, request: Request, db: Session = Depends(get_db)) -> TokenOut:
+    check_rate_limit(request, limit=30, window_sec=300, scope="refresh")
+    digest = hash_refresh_token(body.refresh_token)
+    session = db.query(AuthSession).filter(AuthSession.refresh_token_hash == digest).first()
+    now = datetime.now(timezone.utc)
+    expires = session.expires_at if session else None
+    if expires is not None and expires.tzinfo is None:
+        expires = expires.replace(tzinfo=timezone.utc)
+    if not session or session.revoked_at is not None or (expires is not None and expires <= now):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Session expired")
+    user = db.query(User).filter(User.id == session.user_id).first()
+    if not user or not user.is_active:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User inactive")
+    new_refresh = secrets.token_urlsafe(48)
+    session.refresh_token_hash = hash_refresh_token(new_refresh)
+    session.last_used_at = now
+    mobile = session.client == "mobile"
+    minutes = settings.mobile_access_token_expire_minutes if mobile else settings.access_token_expire_minutes
+    extra = {"role": user.role, "email": user.email}
+    if mobile:
+        extra["sid"] = str(session.id)
+    token = create_access_token(str(user.id), extra, expire_minutes=minutes)
+    db.commit()
+    return TokenOut(
+        access_token=token,
+        role=user.role,
+        full_name=user.full_name,
+        email=user.email,
+        refresh_token=new_refresh,
+        expires_in=minutes * 60,
+    )
+
+
+@router.post("/logout")
+def logout(
+    body: LogoutIn | None = None,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    now = datetime.now(timezone.utc)
+    payload_refresh = (body.refresh_token if body else None) or ""
+    if payload_refresh:
+        digest = hash_refresh_token(payload_refresh)
+        session = (
+            db.query(AuthSession)
+            .filter(AuthSession.refresh_token_hash == digest, AuthSession.user_id == user.id)
+            .first()
+        )
+        if session and session.revoked_at is None:
+            session.revoked_at = now
+    else:
+        rows = (
+            db.query(AuthSession)
+            .filter(AuthSession.user_id == user.id, AuthSession.revoked_at.is_(None), AuthSession.client == "mobile")
+            .all()
+        )
+        for session in rows:
+            session.revoked_at = now
+    write_audit(
+        db,
+        action="logout",
+        actor_user_id=user.id,
+        entity_type="user",
+        entity_id=str(user.id),
+        detail={},
+    )
+    db.commit()
+    return {"success": True}
 
 
 @router.get("/me", response_model=UserOut)

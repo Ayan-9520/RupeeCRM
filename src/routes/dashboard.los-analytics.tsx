@@ -59,7 +59,7 @@ function LosAnalyticsPage() {
     (async () => {
       try {
         const [leads, mine, files] = await Promise.all([
-          listCrmLeads({ limit: 1 }).catch(() => null),
+          listCrmLeads({ limit: 1, board: true }).catch(() => null),
           listMyLeads().catch(() => null),
           listCaseFiles("all", "", "", { scope }).catch(() => null),
         ]);

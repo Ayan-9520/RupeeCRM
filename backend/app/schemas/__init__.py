@@ -11,11 +11,23 @@ class TokenOut(BaseModel):
     role: str
     full_name: str
     email: str
+    refresh_token: str | None = None
+    expires_in: int | None = None
 
 
 class LoginIn(BaseModel):
     email: EmailStr
     password: str
+    client: str | None = None
+    device_label: str | None = None
+
+
+class RefreshIn(BaseModel):
+    refresh_token: str = Field(min_length=20, max_length=200)
+
+
+class LogoutIn(BaseModel):
+    refresh_token: str | None = None
 
 
 class UserOut(BaseModel):
