@@ -1,4 +1,4 @@
-"""Admin-configurable partner contests. Reward slabs are never invented in code."""
+"""Partner and admin contest APIs. Draft rules stay hidden from partners."""
 
 from __future__ import annotations
 
@@ -10,12 +10,17 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
 from app.db.session import get_db
-from app.models import ContestSlab, Lead, LeadPurchase, PartnerContest, User
+from app.models import ContestProgress, ContestSlab, PartnerContest, User
+from app.services.contest_engine import (
+    ADMIN_ROLES,
+    PARTNER_ROLES,
+    contest_payload,
+    ensure_defaults,
+    recompute_contest,
+    slabs_for,
+)
 
 router = APIRouter(prefix="/api/contests", tags=["contests"])
-ADMIN_ROLES = {"admin", "ceo", "super_admin"}
-PARTNER_ROLES = {"dsa", "affiliate"}
-DEFAULT_SLUG = "grand-reward-challenge-2027"
 
 
 class ContestIn(BaseModel):
@@ -26,6 +31,16 @@ class ContestIn(BaseModel):
     end_on: str = ""
     products: list[str] = Field(default_factory=list)
     terms: str = ""
+    category: str = ""
+    pdd_deadline: str = ""
+    winner_announce_on: str = ""
+    travel_start: str = ""
+    travel_end: str = ""
+    qualifier_target: int = 50
+    require_pdd: bool = True
+    pdd_stage: str = "collected"
+    budget_amount: float = 0
+    rules: dict = Field(default_factory=dict)
 
 
 class SlabIn(BaseModel):
@@ -36,6 +51,9 @@ class SlabIn(BaseModel):
     reward_destination: str = ""
     voucher_code: str = ""
     sort_order: int = 0
+    reward_cost: float = 0
+    badge_key: str = ""
+    qualifier_cap: int = 0
 
 
 def require_admin(user: User = Depends(get_current_user)) -> User:
@@ -44,110 +62,34 @@ def require_admin(user: User = Depends(get_current_user)) -> User:
     return user
 
 
-def _ensure_default(db: Session) -> PartnerContest:
-    row = db.query(PartnerContest).filter(PartnerContest.slug == DEFAULT_SLUG).first()
-    if row:
-        return row
-    row = PartnerContest(
-        id=uuid4(),
-        slug=DEFAULT_SLUG,
-        title="RupeeDial Grand Reward Challenge 2027",
-        status="draft",
-        terms="Contest rules, slabs and rewards are published only after admin approval.",
-    )
-    db.add(row)
-    db.commit()
-    db.refresh(row)
-    return row
-
-
-def _achievement(db: Session, user: User, contest: PartnerContest) -> dict:
-    purchases = db.query(LeadPurchase).filter(LeadPurchase.buyer_user_id == user.id).all()
-    leads = {row.id: row for row in db.query(Lead).filter(Lead.id.in_([p.lead_id for p in purchases] or [uuid4()])).all()}
-    products = set(contest.products or [])
-    disbursed = 0.0
-    files = 0
-    for purchase in purchases:
-        lead = leads.get(purchase.lead_id)
-        product = (lead.product_subtype or lead.loan_type or "") if lead else ""
-        if products and product not in products:
-            continue
-        day = purchase.updated_at.date().isoformat() if purchase.updated_at else ""
-        if contest.start_on and day and day < contest.start_on:
-            continue
-        if contest.end_on and day and day > contest.end_on:
-            continue
-        if purchase.pipeline_stage == "disbursed" or purchase.converted:
-            files += 1
-            disbursed += float(purchase.deal_value or 0)
-    slabs = (
-        db.query(ContestSlab)
-        .filter(ContestSlab.contest_id == contest.id)
-        .order_by(ContestSlab.sort_order.asc(), ContestSlab.target_value.asc())
-        .all()
-    )
-    current = None
-    nxt = None
-    for slab in slabs:
-        value = disbursed if slab.metric == "disbursement_amount" else files
-        if value >= float(slab.target_value or 0):
-            current = slab
-        elif nxt is None:
-            nxt = slab
-    target = float((nxt or current).target_value) if (nxt or current) else 0
-    metric_value = disbursed if not nxt or nxt.metric == "disbursement_amount" else files
-    percent = round((metric_value / target) * 100, 1) if target else 0
-    remaining = max(0.0, target - metric_value) if target else 0
-    return {
-        "disbursed_amount": round(disbursed, 2),
-        "qualified_files": files,
-        "qualification_percent": min(percent, 100) if slabs else 0,
-        "remaining_target": remaining,
-        "current_slab": current.label if current else "",
-        "reward_status": "qualified" if current else ("tracking" if slabs else "awaiting_rules"),
-        "next_reward": nxt.reward_title if nxt else (current.reward_title if current else ""),
-        "slabs": [
-            {
-                "id": str(slab.id),
-                "label": slab.label,
-                "metric": slab.metric,
-                "target_value": float(slab.target_value or 0),
-                "reward_title": slab.reward_title,
-                "reward_destination": slab.reward_destination,
-                "voucher_code": slab.voucher_code if current and current.id == slab.id else "",
-            }
-            for slab in slabs
-        ],
-    }
-
-
-def _contest_out(db: Session, contest: PartnerContest, user: User | None = None) -> dict:
-    payload = {
-        "id": str(contest.id),
-        "slug": contest.slug,
-        "title": contest.title,
-        "status": contest.status,
-        "start_on": contest.start_on,
-        "end_on": contest.end_on,
-        "products": contest.products or [],
-        "terms": contest.terms,
-        "rules_published": contest.status == "published",
-    }
-    if user and user.role in PARTNER_ROLES:
-        payload["achievement"] = _achievement(db, user, contest)
-    return payload
-
-
 @router.get("")
 def list_contests(db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> dict:
     if user.role not in ADMIN_ROLES | PARTNER_ROLES:
         raise HTTPException(status_code=403, detail="Not allowed")
-    _ensure_default(db)
+    ensure_defaults(db)
+    db.commit()
     query = db.query(PartnerContest)
     if user.role not in ADMIN_ROLES:
-        query = query.filter(PartnerContest.status.in_(("published", "draft")))
+        query = query.filter(PartnerContest.status == "published")
     rows = query.order_by(PartnerContest.created_at.desc()).all()
-    return {"items": [_contest_out(db, row, user) for row in rows]}
+    return {"items": [contest_payload(db, row, user, include_draft_rules=user.role in ADMIN_ROLES) for row in rows]}
+
+
+@router.get("/dashboard")
+def partner_dashboard(db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> dict:
+    if user.role not in PARTNER_ROLES | ADMIN_ROLES:
+        raise HTTPException(status_code=403, detail="Not allowed")
+    ensure_defaults(db)
+    published = db.query(PartnerContest).filter(PartnerContest.status == "published").all()
+    for contest in published:
+        recompute_contest(db, contest, notify=False)
+    db.commit()
+    items = [contest_payload(db, row, user if user.role in PARTNER_ROLES else None) for row in published]
+    return {
+        "items": items,
+        "published": len(items),
+        "message": "No published contests" if not items else "",
+    }
 
 
 @router.get("/{contest_id}")
@@ -155,9 +97,45 @@ def read_contest(contest_id: UUID, db: Session = Depends(get_db), user: User = D
     if user.role not in ADMIN_ROLES | PARTNER_ROLES:
         raise HTTPException(status_code=403, detail="Not allowed")
     row = db.query(PartnerContest).filter(PartnerContest.id == contest_id).first()
-    if not row:
+    if not row or (user.role not in ADMIN_ROLES and row.status != "published"):
         raise HTTPException(status_code=404, detail="Contest not found")
-    return _contest_out(db, row, user)
+    return contest_payload(db, row, user, include_draft_rules=user.role in ADMIN_ROLES)
+
+
+@router.get("/{contest_id}/leaderboard")
+def contest_leaderboard(contest_id: UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> dict:
+    if user.role not in ADMIN_ROLES | PARTNER_ROLES:
+        raise HTTPException(status_code=403, detail="Not allowed")
+    contest = db.query(PartnerContest).filter(PartnerContest.id == contest_id).first()
+    if not contest or (user.role not in ADMIN_ROLES and contest.status != "published"):
+        raise HTTPException(status_code=404, detail="Contest not found")
+    recompute_contest(db, contest, notify=False)
+    db.commit()
+    rows = (
+        db.query(ContestProgress)
+        .filter(ContestProgress.contest_id == contest.id)
+        .order_by(ContestProgress.rank.asc())
+        .all()
+    )
+    users = {row.id: row for row in db.query(User).filter(User.id.in_([item.user_id for item in rows] or [uuid4()])).all()}
+    slabs = {slab.id: slab for slab in slabs_for(db, contest.id)}
+    items = []
+    for row in rows:
+        partner = users.get(row.user_id)
+        current = slabs.get(row.current_slab_id)
+        items.append(
+            {
+                "rank": row.rank,
+                "name": (partner.full_name if partner else "") or "Partner",
+                "dsa_id": (partner.dsa_id if partner else "") or "",
+                "disbursed_amount": float(row.disbursed_amount or 0),
+                "qualified_files": row.qualified_files,
+                "status": row.status,
+                "reward": current.reward_title if current else "",
+                "destination": current.reward_destination if current else "",
+            }
+        )
+    return {"contest_id": str(contest.id), "title": contest.title, "items": items}
 
 
 @router.post("")
@@ -171,12 +149,22 @@ def create_contest(body: ContestIn, db: Session = Depends(get_db), user: User = 
         end_on=body.end_on,
         products=body.products,
         terms=body.terms,
+        category=body.category,
+        pdd_deadline=body.pdd_deadline,
+        winner_announce_on=body.winner_announce_on,
+        travel_start=body.travel_start,
+        travel_end=body.travel_end,
+        qualifier_target=body.qualifier_target,
+        require_pdd=body.require_pdd,
+        pdd_stage=body.pdd_stage,
+        budget_amount=body.budget_amount,
+        rules=body.rules,
         created_by=user.id,
     )
     db.add(row)
     db.commit()
     db.refresh(row)
-    return _contest_out(db, row)
+    return contest_payload(db, row, include_draft_rules=True)
 
 
 @router.put("/{contest_id}")
@@ -195,9 +183,46 @@ def update_contest(
     row.end_on = body.end_on
     row.products = body.products
     row.terms = body.terms
+    row.category = body.category or row.category
+    row.pdd_deadline = body.pdd_deadline or row.pdd_deadline
+    row.winner_announce_on = body.winner_announce_on or row.winner_announce_on
+    row.travel_start = body.travel_start or row.travel_start
+    row.travel_end = body.travel_end or row.travel_end
+    row.qualifier_target = body.qualifier_target or row.qualifier_target
+    row.require_pdd = body.require_pdd
+    row.pdd_stage = body.pdd_stage or row.pdd_stage
+    row.budget_amount = body.budget_amount
+    if body.rules:
+        row.rules = body.rules
     db.commit()
     db.refresh(row)
-    return _contest_out(db, row)
+    return contest_payload(db, row, include_draft_rules=True)
+
+
+@router.put("/{contest_id}/slabs/{slab_id}")
+def update_slab(
+    contest_id: UUID,
+    slab_id: UUID,
+    body: SlabIn,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_admin),
+) -> dict:
+    contest = db.query(PartnerContest).filter(PartnerContest.id == contest_id).first()
+    slab = db.query(ContestSlab).filter(ContestSlab.id == slab_id, ContestSlab.contest_id == contest_id).first()
+    if not contest or not slab:
+        raise HTTPException(status_code=404, detail="Slab not found")
+    slab.label = body.label or slab.label
+    slab.metric = body.metric or slab.metric
+    slab.target_value = body.target_value
+    slab.reward_title = body.reward_title
+    slab.reward_destination = body.reward_destination
+    slab.voucher_code = body.voucher_code
+    slab.sort_order = body.sort_order or slab.sort_order
+    slab.reward_cost = body.reward_cost
+    slab.badge_key = body.badge_key
+    slab.qualifier_cap = body.qualifier_cap
+    db.commit()
+    return contest_payload(db, contest, include_draft_rules=True)
 
 
 @router.post("/{contest_id}/slabs")
@@ -219,7 +244,10 @@ def add_slab(
         reward_destination=body.reward_destination,
         voucher_code=body.voucher_code,
         sort_order=body.sort_order,
+        reward_cost=body.reward_cost,
+        badge_key=body.badge_key,
+        qualifier_cap=body.qualifier_cap,
     )
     db.add(slab)
     db.commit()
-    return _contest_out(db, contest)
+    return contest_payload(db, contest, include_draft_rules=True)

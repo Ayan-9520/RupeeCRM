@@ -77,6 +77,7 @@ def main() -> None:
         status, raw, _ = call("GET", "/api/employee/dashboard", te)
         dash = json.loads(raw) if status == 200 else {}
         check("employee dashboard loads", status == 200 and dash.get("admin_access") is False)
+        check("employee target is honest when unassigned", dash.get("target_assigned") is False and dash.get("target_achievement") is None)
         status, _, _ = call("GET", "/api/employee/dashboard", tc)
         check("customer cannot open employee dashboard", status == 403)
         status, _, _ = call("GET", "/api/users", te)
@@ -102,9 +103,22 @@ def main() -> None:
         check("customer sees own application", status == 200 and any(item.get("id") == str(lead.id) for item in apps.get("items", [])))
         status, _, _ = call("GET", "/api/customer/applications", tp)
         check("partner cannot open customer applications API", status == 403)
-        status, raw, _ = call("POST", "/api/customer/eligibility", payload={"monthly_income": 80000, "existing_emi": 5000, "requested_amount": 900000})
+        status, raw, _ = call("POST", "/api/customer/eligibility", tc, {"monthly_income": 80000, "existing_emi": 5000, "requested_amount": 900000})
         elig = json.loads(raw) if status == 200 else {}
         check("preliminary eligibility is not approval", status == 200 and elig.get("approval_guaranteed") is False and elig.get("bureau_checked") is False)
+        status, _, _ = call("POST", "/api/customer/eligibility", te, {"monthly_income": 80000, "existing_emi": 5000, "requested_amount": 900000})
+        check("employee cannot run customer eligibility", status == 403)
+        status, _, _ = call("GET", "/api/customer/products", te)
+        check("employee cannot open customer products", status == 403)
+        status, raw, _ = call("GET", "/api/customer/products", tc)
+        products = json.loads(raw) if status == 200 else {}
+        check("customer products load from CRM catalogue", status == 200 and len(products.get("items", [])) >= 1)
+        status, _, _ = call("GET", "/api/learn/courses", tc)
+        check("customer cannot open academy", status == 403)
+        status, raw, _ = call("GET", "/api/announcements", tc)
+        check("customer can read published announcements", status == 200)
+        status, _, _ = call("GET", "/api/customer/home", te)
+        check("employee cannot open customer home", status == 403)
 
         status, raw, _ = call("POST", "/api/auth/otp/request", payload={"phone": "9811100411"})
         otp = json.loads(raw) if status == 200 else {}
@@ -131,9 +145,11 @@ def main() -> None:
         status, raw, _ = call("GET", "/api/hrms/staff", te)
         staff = json.loads(raw) if status == 200 else {}
         check("employee HRMS staff list is own only", status == 200 and len(staff.get("items", [])) == 1)
-        status, raw, _ = call("POST", "/api/customer/emi?amount=100000&annual_rate=12&tenure_months=12")
+        status, raw, _ = call("POST", "/api/customer/emi?amount=100000&annual_rate=12&tenure_months=12", tc)
         emi = json.loads(raw) if status == 200 else {}
         check("EMI illustration is not approval", status == 200 and emi.get("approval_guaranteed") is False)
+        status, _, _ = call("POST", "/api/customer/emi?amount=100000&annual_rate=12&tenure_months=12", tp)
+        check("partner cannot run customer EMI", status == 403)
         status, raw, ctype = call("GET", "/api/payouts/requests", tp)
         requests = json.loads(raw) if status == 200 else []
         if requests:

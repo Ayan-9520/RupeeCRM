@@ -16,6 +16,7 @@ from app.db.session import get_db
 from app.models import AccountDeletionRequest, CustomerConsent, CustomerDocument, Lead, LeadPurchase, User
 from sqlalchemy import or_
 
+from app.services.content_sync import published_products
 from app.services.customers import applications_for, recommended_for, save_eligibility_application
 from app.services.document_files import delete_key, safe_filename, save_bytes, sniff_mime
 from app.services.leads import mask_phone, normalize_phone
@@ -87,12 +88,17 @@ def _emi(amount: float, rate: float, months: int) -> float:
 
 
 @router.get("/products")
-def customer_products() -> dict:
-    return {"items": PRODUCTS, "approval_guaranteed": False}
+def customer_products(db: Session = Depends(get_db), user: User = Depends(require_customer)) -> dict:
+    return {"items": published_products(db), "approval_guaranteed": False}
 
 
 @router.post("/emi")
-def customer_emi(amount: float = 0, annual_rate: float = 10.5, tenure_months: int = 60) -> dict:
+def customer_emi(
+    amount: float = 0,
+    annual_rate: float = 10.5,
+    tenure_months: int = 60,
+    user: User = Depends(require_customer),
+) -> dict:
     return {
         "emi": _emi(amount, annual_rate, tenure_months),
         "note": "This is an illustration only. The lender decides the final rate and EMI.",
@@ -101,7 +107,12 @@ def customer_emi(amount: float = 0, annual_rate: float = 10.5, tenure_months: in
 
 
 @router.post("/eligibility")
-def customer_eligibility(monthly_income: float = 0, existing_emi: float = 0, requested_amount: float = 0) -> dict:
+def customer_eligibility(
+    monthly_income: float = 0,
+    existing_emi: float = 0,
+    requested_amount: float = 0,
+    user: User = Depends(require_customer),
+) -> dict:
     surplus = max(0.0, monthly_income * 0.5 - existing_emi)
     eligible = round(min(requested_amount or surplus * 60, surplus * 60), 2)
     return {

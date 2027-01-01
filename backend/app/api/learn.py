@@ -11,9 +11,11 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user
 from app.db.session import get_db
 from app.models import Certificate, User
+from app.services.content_sync import published_course, published_courses
 from app.services.quiz_bank import PASS_PERCENT, QUIZZES, get_quiz, grade, issue_attempt, read_attempt
 
 router = APIRouter(prefix="/api/learn", tags=["learn"])
+ACADEMY_ROLES = {"admin", "ceo", "super_admin", "dsa", "affiliate", "caller", "coordinator"}
 
 
 class CertificateOut(BaseModel):
@@ -31,6 +33,12 @@ class CertificateOut(BaseModel):
 class SubmitIn(BaseModel):
     answers: list[int] = Field(min_length=1, max_length=50)
     attempt_token: str = Field(min_length=8, max_length=4000)
+
+
+def require_academy(user: User = Depends(get_current_user)) -> User:
+    if user.role not in ACADEMY_ROLES:
+        raise HTTPException(status_code=403, detail="Academy is not on this login")
+    return user
 
 
 def _cert_out(c: Certificate, user: User) -> CertificateOut:
@@ -51,38 +59,44 @@ def _existing(db: Session, user: User, slug: str) -> Certificate | None:
     return db.query(Certificate).filter(Certificate.user_id == user.id, Certificate.course_slug == slug).first()
 
 
-COURSE_COPY = {
-    "lap-specialist": "Loan Against Property training. Property ownership, title, and repayment capacity stay with the lender process.",
-    "used-car-loan-guide": "Used Car Loan training. RC, vehicle age, and income papers stay with the lender rules.",
-    "auto-loan-pro": "Auto loan training covering new and used vehicles.",
-}
-
-
 @router.get("/courses")
-def list_courses(db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> dict:
+def list_courses(db: Session = Depends(get_db), user: User = Depends(require_academy)) -> dict:
     earned = {
         row.course_slug: row
         for row in db.query(Certificate).filter(Certificate.user_id == user.id).all()
     }
     items = []
-    for slug, quiz in QUIZZES.items():
-        cert = earned.get(slug)
+    for course in published_courses(db):
+        cert = earned.get(course["slug"])
         items.append(
             {
-                "slug": slug,
-                "title": quiz["title"],
-                "badge": quiz["badge"],
-                "points": quiz["points"],
-                "summary": COURSE_COPY.get(slug, f"{quiz['title']} product training."),
+                **course,
                 "completed": bool(cert),
                 "score_percent": cert.score_percent if cert else 0,
             }
         )
-    return {"items": items, "pass_percent": PASS_PERCENT}
+    return {"items": items, "pass_percent": PASS_PERCENT, "source": "crm_academy"}
+
+
+@router.get("/courses/{slug}")
+def read_course(slug: str, db: Session = Depends(get_db), user: User = Depends(require_academy)) -> dict:
+    course = published_course(db, slug)
+    if not course:
+        raise HTTPException(status_code=404, detail="Course not found")
+    cert = _existing(db, user, slug)
+    return {
+        **course,
+        "completed": bool(cert),
+        "score_percent": cert.score_percent if cert else 0,
+        "certificate": _cert_out(cert, user).model_dump() if cert else None,
+        "pass_percent": PASS_PERCENT,
+    }
 
 
 @router.get("/quizzes/{slug}")
-def get_quiz_questions(slug: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> dict:
+def get_quiz_questions(slug: str, db: Session = Depends(get_db), user: User = Depends(require_academy)) -> dict:
+    if not published_course(db, slug):
+        raise HTTPException(status_code=404, detail="Quiz not found")
     quiz = get_quiz(slug)
     if not quiz:
         raise HTTPException(status_code=404, detail="Quiz not found")
@@ -105,8 +119,10 @@ def submit_quiz(
     slug: str,
     body: SubmitIn,
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_academy),
 ) -> dict:
+    if not published_course(db, slug):
+        raise HTTPException(status_code=404, detail="Quiz not found")
     quiz = get_quiz(slug)
     if not quiz:
         raise HTTPException(status_code=404, detail="Quiz not found")
@@ -153,7 +169,7 @@ def submit_quiz(
 
 
 @router.get("/certificates")
-def my_certificates(db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> dict:
+def my_certificates(db: Session = Depends(get_db), user: User = Depends(require_academy)) -> dict:
     rows = (
         db.query(Certificate)
         .filter(Certificate.user_id == user.id)
@@ -161,12 +177,13 @@ def my_certificates(db: Session = Depends(get_db), user: User = Depends(get_curr
         .all()
     )
     earned = {c.course_slug for c in rows}
+    published = {item["slug"] for item in published_courses(db)}
     return {
         "items": [_cert_out(c, user).model_dump() for c in rows],
         "total_points": sum(c.points for c in rows),
         "available": [
             {"slug": s, "title": q["title"], "badge": q["badge"], "points": q["points"]}
             for s, q in QUIZZES.items()
-            if s not in earned
+            if s not in earned and s in published
         ],
     }

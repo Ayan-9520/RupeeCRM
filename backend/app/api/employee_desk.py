@@ -108,6 +108,9 @@ def employee_dashboard(db: Session = Depends(get_db), user: User = Depends(requi
     if (user.department or "").upper() in {"SALES", "ITM"} or user.finance_level in {"manager", "business_head"}:
         team_rows = db.query(User).filter(User.reports_to_user_id == user.id, User.is_active.is_(True)).all()
         team = [{"id": str(row.id), "name": row.full_name, "role": row.role, "department": row.department} for row in team_rows]
+    monthly_target = float(user.monthly_target_inr or 0)
+    disbursed_business = sum(float(row.deal_value or 0) for row in leads if row.pipeline_stage == "disbursed" or row.converted)
+    target_assigned = monthly_target > 0
     return {
         "desk": desk_name(user),
         "department": user.department,
@@ -117,8 +120,11 @@ def employee_dashboard(db: Session = Depends(get_db), user: User = Depends(requi
         "assigned_cases": len(cases),
         "pending_documents": pending_docs,
         "open_tasks": tasks,
-        "monthly_target": float(user.monthly_target_inr or 0),
+        "monthly_target": monthly_target,
         "login_target": float(user.monthly_login_target_inr or 0),
+        "disbursed_business": round(disbursed_business, 2),
+        "target_assigned": target_assigned,
+        "target_achievement": round((disbursed_business / monthly_target) * 100, 1) if target_assigned else None,
         "partners": partners,
         "team": team,
         "admin_access": False,
@@ -545,6 +551,12 @@ def employee_performance(db: Session = Depends(get_db), user: User = Depends(req
         "disbursed": len(disbursed),
         "monthly_target": float(user.monthly_target_inr or 0),
         "login_target": float(user.monthly_login_target_inr or 0),
+        "target_assigned": float(user.monthly_target_inr or 0) > 0,
+        "target_achievement": (
+            round((sum(float(row.deal_value or 0) for row in disbursed) / float(user.monthly_target_inr)) * 100, 1)
+            if float(user.monthly_target_inr or 0) > 0
+            else None
+        ),
         "team": team,
         "team_visible": bool(team),
     }

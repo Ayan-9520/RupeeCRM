@@ -45,6 +45,7 @@ import { Route as DashboardHrmsRouteImport } from './routes/dashboard.hrms'
 import { Route as DashboardFinanceRouteImport } from './routes/dashboard.finance'
 import { Route as DashboardEmiRouteImport } from './routes/dashboard.emi'
 import { Route as DashboardEarningsRouteImport } from './routes/dashboard.earnings'
+import { Route as DashboardContestsRouteImport } from './routes/dashboard.contests'
 import { Route as DashboardCommunityRouteImport } from './routes/dashboard.community'
 import { Route as DashboardCommissionsRouteImport } from './routes/dashboard.commissions'
 import { Route as DashboardCertificatesRouteImport } from './routes/dashboard.certificates'
@@ -275,6 +276,11 @@ const DashboardEmiRoute = DashboardEmiRouteImport.update({
 const DashboardEarningsRoute = DashboardEarningsRouteImport.update({
   id: '/earnings',
   path: '/earnings',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardContestsRoute = DashboardContestsRouteImport.update({
+  id: '/contests',
+  path: '/contests',
   getParentRoute: () => DashboardRoute,
 } as any)
 const DashboardCommunityRoute = DashboardCommunityRouteImport.update({
@@ -554,6 +560,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/certificates': typeof DashboardCertificatesRoute
   '/dashboard/commissions': typeof DashboardCommissionsRoute
   '/dashboard/community': typeof DashboardCommunityRoute
+  '/dashboard/contests': typeof DashboardContestsRoute
   '/dashboard/earnings': typeof DashboardEarningsRoute
   '/dashboard/emi': typeof DashboardEmiRoute
   '/dashboard/finance': typeof DashboardFinanceRoute
@@ -641,6 +648,7 @@ export interface FileRoutesByTo {
   '/dashboard/certificates': typeof DashboardCertificatesRoute
   '/dashboard/commissions': typeof DashboardCommissionsRoute
   '/dashboard/community': typeof DashboardCommunityRoute
+  '/dashboard/contests': typeof DashboardContestsRoute
   '/dashboard/earnings': typeof DashboardEarningsRoute
   '/dashboard/emi': typeof DashboardEmiRoute
   '/dashboard/finance': typeof DashboardFinanceRoute
@@ -727,6 +735,7 @@ export interface FileRoutesById {
   '/dashboard/certificates': typeof DashboardCertificatesRoute
   '/dashboard/commissions': typeof DashboardCommissionsRoute
   '/dashboard/community': typeof DashboardCommunityRoute
+  '/dashboard/contests': typeof DashboardContestsRoute
   '/dashboard/earnings': typeof DashboardEarningsRoute
   '/dashboard/emi': typeof DashboardEmiRoute
   '/dashboard/finance': typeof DashboardFinanceRoute
@@ -817,6 +826,7 @@ export interface FileRouteTypes {
     | '/dashboard/certificates'
     | '/dashboard/commissions'
     | '/dashboard/community'
+    | '/dashboard/contests'
     | '/dashboard/earnings'
     | '/dashboard/emi'
     | '/dashboard/finance'
@@ -904,6 +914,7 @@ export interface FileRouteTypes {
     | '/dashboard/certificates'
     | '/dashboard/commissions'
     | '/dashboard/community'
+    | '/dashboard/contests'
     | '/dashboard/earnings'
     | '/dashboard/emi'
     | '/dashboard/finance'
@@ -989,6 +1000,7 @@ export interface FileRouteTypes {
     | '/dashboard/certificates'
     | '/dashboard/commissions'
     | '/dashboard/community'
+    | '/dashboard/contests'
     | '/dashboard/earnings'
     | '/dashboard/emi'
     | '/dashboard/finance'
@@ -1326,6 +1338,13 @@ declare module '@tanstack/react-router' {
       path: '/earnings'
       fullPath: '/dashboard/earnings'
       preLoaderRoute: typeof DashboardEarningsRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/contests': {
+      id: '/dashboard/contests'
+      path: '/contests'
+      fullPath: '/dashboard/contests'
+      preLoaderRoute: typeof DashboardContestsRouteImport
       parentRoute: typeof DashboardRoute
     }
     '/dashboard/community': {
@@ -1780,6 +1799,7 @@ interface DashboardRouteChildren {
   DashboardCertificatesRoute: typeof DashboardCertificatesRoute
   DashboardCommissionsRoute: typeof DashboardCommissionsRoute
   DashboardCommunityRoute: typeof DashboardCommunityRoute
+  DashboardContestsRoute: typeof DashboardContestsRoute
   DashboardEarningsRoute: typeof DashboardEarningsRoute
   DashboardEmiRoute: typeof DashboardEmiRoute
   DashboardFinanceRoute: typeof DashboardFinanceRoute
@@ -1838,6 +1858,7 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardCertificatesRoute: DashboardCertificatesRoute,
   DashboardCommissionsRoute: DashboardCommissionsRoute,
   DashboardCommunityRoute: DashboardCommunityRoute,
+  DashboardContestsRoute: DashboardContestsRoute,
   DashboardEarningsRoute: DashboardEarningsRoute,
   DashboardEmiRoute: DashboardEmiRoute,
   DashboardFinanceRoute: DashboardFinanceRoute,

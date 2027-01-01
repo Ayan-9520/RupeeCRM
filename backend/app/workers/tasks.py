@@ -11,6 +11,7 @@ from app.db.session import SessionLocal
 from app.models import RudraSchedule, RudraTask, User
 from app.services import rudra_channels  # noqa: F401
 from app.services.rudra_orchestrator import create_command, execute_task, read_settings, utcnow
+from app.services.contest_engine import recompute_all
 from app.services.rudra_queue import dispatch_task, enqueue_or_run, enqueue_task
 from app.workers.celery_app import celery
 
@@ -93,5 +94,15 @@ def tick_schedules() -> int:
                 enqueue_or_run(db, task, actor)
         db.commit()
         return ran
+    finally:
+        db.close()
+
+
+@celery.task(name="contest.recompute")
+def recompute_contests() -> str:
+    db = SessionLocal()
+    try:
+        recompute_all(db, notify=True)
+        return "ok"
     finally:
         db.close()

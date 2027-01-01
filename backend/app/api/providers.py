@@ -20,5 +20,8 @@ def provider_status(user: User = Depends(get_current_user)) -> dict:
         "experian": {"mode": "disabled", "live": False},
         "calling": {"mode": "handset", "live": False, "configured": settings.telephony_ready},
         "whatsapp": {"mode": "disabled", "live": False},
+        "sms": {"mode": "disabled", "live": False},
+        "email": {"mode": "disabled", "live": False},
         "payments": {"mode": "disabled", "live": False},
+        "contest_channels": {"in_app": True, "email": False, "sms": False, "whatsapp": False, "push": False},
     }

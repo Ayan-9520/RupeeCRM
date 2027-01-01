@@ -80,16 +80,27 @@ def _in_range(value: datetime | None, date_from: str, date_to: str) -> bool:
     return True
 
 
+PERIOD_MONTHS = {"month": 1, "quarter": 3, "year": 12}
+
+
 @router.get("/dashboard")
 def partner_dashboard(
     date_from: str = Query(default=""),
     date_to: str = Query(default=""),
     product: str = Query(default=""),
+    period: str = Query(default="month"),
     db: Session = Depends(get_db),
     user: User = Depends(require_partner),
 ) -> dict:
     purchases = db.query(LeadPurchase).filter(LeadPurchase.buyer_user_id == user.id).all()
     leads = {row.id: row for row in db.query(Lead).filter(Lead.id.in_([p.lead_id for p in purchases] or [uuid4()])).all()}
+    available_products = sorted(
+        {
+            (leads.get(purchase.lead_id).product_subtype or leads.get(purchase.lead_id).loan_type or "Loan")
+            for purchase in purchases
+            if leads.get(purchase.lead_id)
+        }
+    )
     scoped = []
     for purchase in purchases:
         lead = leads.get(purchase.lead_id)
@@ -120,8 +131,11 @@ def partner_dashboard(
     sanctioned = sum(float(row.sanctioned_amount or 0) for row in cases if row.stage in {"sanctioned", "disbursed", "disbursed_confirmed", "collected"})
     disbursed = sum(float(row.loan_amount or 0) for row in cases if row.stage in {"disbursed", "disbursed_confirmed", "collected"})
     money = partner_money(db, user)
-    target = float(user.monthly_target_inr or 0)
-    achieved = round((disbursed / target) * 100, 1) if target else 0
+    monthly_target = float(user.monthly_target_inr or 0)
+    period_key = period if period in PERIOD_MONTHS else "month"
+    period_target = monthly_target * PERIOD_MONTHS[period_key]
+    target_assigned = period_target > 0
+    achieved = round((disbursed / period_target) * 100, 1) if target_assigned else None
     products: dict[str, dict] = {}
     for purchase in scoped:
         lead = leads.get(purchase.lead_id)
@@ -165,7 +179,10 @@ def partner_dashboard(
         "total_commission": money["earned"],
         "pending_payout": money["pending"],
         "received_payout": money["paid"],
-        "monthly_target": target,
+        "monthly_target": monthly_target,
+        "period": period_key,
+        "period_target": period_target,
+        "target_assigned": target_assigned,
         "target_achievement": achieved,
         "product_performance": list(products.values()),
         "recent_activity": activity,
@@ -177,6 +194,7 @@ def partner_dashboard(
         "date_from": date_from,
         "date_to": date_to,
         "product": product,
+        "available_products": available_products,
     }
 
 

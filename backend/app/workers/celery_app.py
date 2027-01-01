@@ -19,7 +19,11 @@ celery.conf.update(
         "rudra-schedules": {
             "task": "rudra.tick_schedules",
             "schedule": 60.0,
-        }
+        },
+        "contest-recompute": {
+            "task": "contest.recompute",
+            "schedule": 300.0,
+        },
     },
     imports=("app.workers.tasks",),
 )

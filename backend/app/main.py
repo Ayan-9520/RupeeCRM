@@ -13,7 +13,9 @@ from app.api import (
     careers,
     business,
     commission,
+    contest_centre,
     contests,
+    content_desk,
     customer,
     employee_desk,
     hrms,
@@ -113,7 +115,9 @@ app.include_router(leaderboard.router)
 app.include_router(automation_rules.router)
 app.include_router(partner_desk.router)
 app.include_router(contests.router)
+app.include_router(contest_centre.router)
 app.include_router(marketing_desk.router)
+app.include_router(content_desk.router)
 app.include_router(support.router)
 app.include_router(hrms.router)
 app.include_router(employee_desk.router)

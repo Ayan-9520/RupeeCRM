@@ -5,6 +5,7 @@ from __future__ import annotations
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -15,6 +16,8 @@ from app.models import MarketingAsset, User
 router = APIRouter(prefix="/api/marketing", tags=["marketing"])
 ADMIN_ROLES = {"admin", "ceo", "super_admin"}
 PARTNER_ROLES = {"dsa", "affiliate"}
+STAFF_ROLES = {"caller", "coordinator"}
+READER_ROLES = ADMIN_ROLES | PARTNER_ROLES | STAFF_ROLES
 
 DEFAULT_ASSETS = (
     ("brochure", "Personal loan brochure", "personal", "Approved RupeeDial personal loan overview. Share only this approved copy."),
@@ -24,6 +27,8 @@ DEFAULT_ASSETS = (
     ("whatsapp", "Personal loan WhatsApp template", "personal", "Hello, this is {partner_name} from RupeeDial. I can help you compare personal loan options. Approval stays with the lender."),
     ("whatsapp", "LAP WhatsApp template", "lap", "Hello, this is {partner_name} from RupeeDial. If you own property, I can collect the requirement for a loan against property review."),
     ("creative", "RupeeDial partner creative", "brand", "Use only this approved RupeeDial creative. Do not edit rates or approval claims."),
+    ("video", "LAP process training reel script", "lap", "Approved in-app lesson script: requirement, documents, lender login, decision. Do not promise sanction."),
+    ("video", "Used car loan process reel script", "used-car", "Approved in-app lesson script: RC, vehicle age, income papers, lender decision."),
 )
 
 
@@ -43,11 +48,15 @@ def require_admin(user: User = Depends(get_current_user)) -> User:
 
 
 def _ensure_defaults(db: Session) -> None:
-    if db.query(MarketingAsset).count():
-        return
+    existing = {row[0] for row in db.query(MarketingAsset.title).all()}
+    added = False
     for kind, title, product, body in DEFAULT_ASSETS:
+        if title in existing:
+            continue
         db.add(MarketingAsset(id=uuid4(), kind=kind, title=title, product=product, body=body, approved=True))
-    db.commit()
+        added = True
+    if added:
+        db.commit()
 
 
 def _out(row: MarketingAsset) -> dict:
@@ -64,7 +73,7 @@ def _out(row: MarketingAsset) -> dict:
 
 @router.get("/assets")
 def list_assets(db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> dict:
-    if user.role not in ADMIN_ROLES | PARTNER_ROLES:
+    if user.role not in READER_ROLES:
         raise HTTPException(status_code=403, detail="Not allowed")
     _ensure_defaults(db)
     query = db.query(MarketingAsset)
@@ -91,11 +100,55 @@ def create_asset(body: AssetIn, db: Session = Depends(get_db), user: User = Depe
     return _out(row)
 
 
+@router.put("/assets/{asset_id}")
+def update_asset(asset_id: UUID, body: AssetIn, db: Session = Depends(get_db), user: User = Depends(require_admin)) -> dict:
+    row = db.query(MarketingAsset).filter(MarketingAsset.id == asset_id).first()
+    if not row:
+        raise HTTPException(status_code=404, detail="Asset not found")
+    row.kind = body.kind
+    row.title = body.title
+    row.product = body.product
+    row.body = body.body
+    row.file_url = body.file_url
+    row.approved = body.approved
+    db.commit()
+    db.refresh(row)
+    return _out(row)
+
+
 @router.get("/assets/{asset_id}")
 def read_asset(asset_id: UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> dict:
-    if user.role not in ADMIN_ROLES | PARTNER_ROLES:
+    if user.role not in READER_ROLES:
         raise HTTPException(status_code=403, detail="Not allowed")
     row = db.query(MarketingAsset).filter(MarketingAsset.id == asset_id).first()
     if not row or (user.role not in ADMIN_ROLES and not row.approved):
         raise HTTPException(status_code=404, detail="Asset not found")
     return _out(row)
+
+
+@router.get("/assets/{asset_id}/file")
+def download_asset(asset_id: UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    if user.role not in READER_ROLES:
+        raise HTTPException(status_code=403, detail="Not allowed")
+    row = db.query(MarketingAsset).filter(MarketingAsset.id == asset_id).first()
+    if not row or (user.role not in ADMIN_ROLES and not row.approved):
+        raise HTTPException(status_code=404, detail="Asset not found")
+    filename = f"{row.kind}-{row.title}".replace(" ", "-")[:80]
+    body = "\n".join(
+        [
+            "RupeeDial approved marketing resource",
+            f"Title: {row.title}",
+            f"Kind: {row.kind}",
+            f"Product: {row.product or 'brand'}",
+            "",
+            row.body or "",
+            "",
+            f"File URL: {row.file_url}" if row.file_url else "No external file URL is published for this asset.",
+            "Share only this approved copy. Do not add rates or approval claims.",
+        ]
+    )
+    return PlainTextResponse(
+        body,
+        headers={"Content-Disposition": f'attachment; filename="{filename}.txt"'},
+        media_type="text/plain; charset=utf-8",
+    )

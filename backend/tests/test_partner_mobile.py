@@ -113,6 +113,10 @@ def main() -> None:
         status, raw = call("GET", "/api/partner/dashboard", ta)
         dash = json.loads(raw) if status == 200 else {}
         check("partner dashboard loads own totals", status == 200 and dash.get("total_leads") == 1)
+        check("unassigned partner target is not a fake percent", dash.get("target_assigned") in (True, False) and (dash.get("target_assigned") or dash.get("target_achievement") is None))
+        status, raw = call("GET", "/api/partner/dashboard?period=quarter", ta)
+        quarter = json.loads(raw) if status == 200 else {}
+        check("quarter dashboard keeps period metadata", status == 200 and quarter.get("period") == "quarter")
 
         status, raw = call("GET", f"/api/my-leads/{buy_b.id}", ta)
         check("partner A cannot open partner B lead", status == 404)
@@ -159,10 +163,11 @@ def main() -> None:
 
         status, raw = call("GET", "/api/contests", ta)
         contests = json.loads(raw) if status == 200 else {}
-        titles = [item.get("title") for item in contests.get("items", [])]
-        check("contest module lists Grand Reward Challenge", status == 200 and "RupeeDial Grand Reward Challenge 2027" in titles)
-        draft = next((item for item in contests.get("items", []) if item.get("slug") == "grand-reward-challenge-2027"), {})
-        check("unpublished contest has no invented slabs", draft.get("achievement", {}).get("slabs") == [])
+        check("partner contest list hides unpublished drafts", status == 200 and all(item.get("status") == "published" for item in contests.get("items", [])))
+        status, raw = call("GET", "/api/learn/courses", tc)
+        check("customer cannot open academy courses", status == 403)
+        status, raw = call("GET", "/api/announcements", ta)
+        check("partner can read published announcements", status == 200)
 
         status, raw = call("GET", "/api/marketing/assets", ta)
         assets = json.loads(raw) if status == 200 else {}
@@ -174,6 +179,20 @@ def main() -> None:
         courses = json.loads(raw) if status == 200 else {}
         slugs = {item.get("slug") for item in courses.get("items", [])}
         check("learn includes LAP and used car", status == 200 and "lap-specialist" in slugs and "used-car-loan-guide" in slugs)
+        status, raw = call("GET", "/api/learn/courses/lap-specialist", ta)
+        course = json.loads(raw) if status == 200 else {}
+        modules = course.get("modules") or []
+        check("course detail includes in-app training modules", status == 200 and any(item.get("type") == "video" for item in modules))
+        first_asset = (assets.get("items") or [{}])[0]
+        if first_asset.get("id"):
+            status, raw = call("GET", f"/api/marketing/assets/{first_asset['id']}/file", ta)
+            check("partner can download approved marketing file", status == 200 and b"RupeeDial approved" in raw)
+        else:
+            check("partner can download approved marketing file", False)
+        status, _ = call("GET", "/api/marketing/assets", te)
+        check("employee can open approved marketing centre", status == 200)
+        status, _ = call("GET", "/api/learn/courses", te)
+        check("employee can open CRM academy", status == 200)
 
         status, raw = call("POST", "/api/support/tickets", ta, {"subject": "Need help", "body": "Synthetic partner ticket"})
         ticket = json.loads(raw) if status == 200 else {}
