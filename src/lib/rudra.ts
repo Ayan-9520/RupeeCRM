@@ -56,7 +56,7 @@ export const RUDRA_MODULES: RudraModule[] = [
     title: "Campaign Manager",
     path: "/dashboard/rudra/campaigns",
     status: "live",
-    summary: "Campaign drafts, CSV import and stored spend. Live ads stay unpublished.",
+    summary: "Campaign drafts and stored spend. Leads arrive from Meta. Live ads stay unpublished.",
   },
   {
     id: "marketing",
@@ -70,7 +70,7 @@ export const RUDRA_MODULES: RudraModule[] = [
     title: "Lead Desk",
     path: "/dashboard/rudra/leads",
     status: "live",
-    summary: "Scoring, assignment, follow-up, consent and opt-out.",
+    summary: "Meta leads only. Scoring, follow-up, consent and opt-out.",
   },
   {
     id: "knowledge",

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { getRudraDsa } from "@/lib/python-api";
 
 export function RudraDsa() {
-  const [note, setNote] = useState("DSA Growth reuses the existing partner CRM.");
+  const [note, setNote] = useState("CRM partners and employees stay outside RUDRA.");
   const [stats, setStats] = useState({ pending: 0, approved: 0, dsa_leads: 0, dsa_cases: 0, active_partners: 0, inactive_partners: 0, pending_payouts: 0 });
   const [enquiries, setEnquiries] = useState<{ id: string; full_name: string; status: string; checklist_done: number; checklist_total: number }[]>([]);
   const [performance, setPerformance] = useState<{ name: string; cases: number; disbursed: number; active: boolean }[]>([]);
@@ -27,7 +27,7 @@ export function RudraDsa() {
         <p className="mt-1 text-sm text-[#5c4d72]">{note}</p>
         <p className="mt-2 text-sm text-[#5c4d72]">Pending {stats.pending} · Approved {stats.approved} · DSA leads {stats.dsa_leads} · DSA cases {stats.dsa_cases} · Active {stats.active_partners} · Inactive {stats.inactive_partners} · Pending payouts {stats.pending_payouts}</p>
         <p className="mt-1 text-xs text-[#5c4d72]">{commission}</p>
-        <a href="/dashboard/admin/partners" className="mt-3 inline-block text-sm font-semibold text-[#10662A]">Open Partner Applications</a>
+        <p className="mt-3 text-sm text-[#5c4d72]">Partner Applications stay on the CRM desk. They are not loaded here.</p>
       </div>
       <div className="space-y-3">
         {enquiries.map((row) => (

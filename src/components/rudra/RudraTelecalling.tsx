@@ -43,7 +43,7 @@ export function RudraTelecalling() {
           <select value={callerId} onChange={(event) => setCallerId(event.target.value)} className="mt-2 rounded-lg border border-[#d8ecdd] px-3 py-2 text-sm">
             {data.callers.map((caller) => <option key={caller.id} value={caller.id}>{caller.name}</option>)}
           </select>
-        ) : <p className="mt-2 text-sm text-[#5c4d72]">No company telecaller is stored. Assignment stays unavailable until a caller exists.</p>}
+        ) : <p className="mt-2 text-sm text-[#5c4d72]">CRM employees are not loaded on this desk. Assignment stays unavailable.</p>}
         <div className="mt-3 space-y-3">
           {data.queue.slice(0, 12).map((lead) => (
             <div key={lead.id} className="rounded-xl border border-[#d8ecdd] p-3 text-sm text-[#5c4d72]">
@@ -65,7 +65,7 @@ export function RudraTelecalling() {
       </div>
       <div className="rounded-2xl border border-[#d8ecdd] bg-white p-4">
         <h3 className="font-semibold text-[#390A5D]">Supervisor productivity</h3>
-        {data.productivity.length ? data.productivity.map((row) => <p key={row.id} className="mt-2 text-sm text-[#5c4d72]">{row.name}: assigned {row.assigned} · dispositions {row.dispositions} · interested {row.interested} · conversion {row.conversion_percent}%</p>) : <p className="mt-2 text-sm text-[#5c4d72]">Productivity appears after company telecallers are stored.</p>}
+        {data.productivity.length ? data.productivity.map((row) => <p key={row.id} className="mt-2 text-sm text-[#5c4d72]">{row.name}: assigned {row.assigned} · dispositions {row.dispositions} · interested {row.interested} · conversion {row.conversion_percent}%</p>) : <p className="mt-2 text-sm text-[#5c4d72]">CRM employee productivity stays outside this desk.</p>}
       </div>
     </section>
   );

@@ -48,7 +48,7 @@ export function RudraAnalytics() {
     <section className="space-y-4">
       <div className="rounded-2xl border border-[#d8ecdd] bg-white p-4">
         <h2 className="font-display text-2xl font-bold text-[#390A5D]">Analytics & Reports</h2>
-        <p className="mt-1 text-sm text-[#5c4d72]">Live CRM counts, approved expenses, historical forecasts and JFM 2027 pilot tracking. Forecasts are not guaranteed. No payment is executed.</p>
+        <p className="mt-1 text-sm text-[#5c4d72]">Meta lead counts, approved expenses, historical forecasts and JFM 2027 pilot tracking. Forecasts are not guaranteed. No payment is executed.</p>
       </div>
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         {overview.channels.map((channel) => (

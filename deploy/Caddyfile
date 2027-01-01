@@ -12,6 +12,11 @@
 		reverse_proxy api:8000
 	}
 
+	handle /rudra-api/* {
+		uri strip_prefix /rudra-api
+		reverse_proxy rudra:8010
+	}
+
 	handle {
 		root * /srv
 		@assets path /assets/*

@@ -5,13 +5,6 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import (
     admin_overview,
-    rudra,
-    rudra_campaigns,
-    rudra_credit,
-    rudra_comms,
-    rudra_desk,
-    rudra_finance,
-    rudra_workflows,
     automation_rules,
     admin_trust,
     assistant,
@@ -50,7 +43,6 @@ from app.api import (
     users,
 )
 from app.core.config import settings
-from app.services import rudra_channels  # noqa: F401
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
@@ -109,15 +101,6 @@ app.include_router(learn.router)
 app.include_router(loan_cases.router)
 app.include_router(los_books.router)
 app.include_router(admin_overview.router)
-app.include_router(rudra.router)
-app.include_router(rudra_campaigns.router)
-app.include_router(rudra_campaigns.public_router)
-app.include_router(rudra_desk.router)
-app.include_router(rudra_desk.public_router)
-app.include_router(rudra_credit.router)
-app.include_router(rudra_workflows.router)
-app.include_router(rudra_finance.router)
-app.include_router(rudra_comms.router)
 app.include_router(leaderboard.router)
 app.include_router(automation_rules.router)
 

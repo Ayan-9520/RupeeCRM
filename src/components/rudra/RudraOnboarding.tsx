@@ -41,7 +41,7 @@ export function RudraOnboarding() {
       <div className="rounded-2xl border border-[#d8ecdd] bg-white p-4">
         <h2 className="font-display text-2xl font-bold text-[#390A5D]">Partner Onboarding</h2>
         <p className="mt-1 text-sm text-[#5c4d72]">{note}</p>
-        <a href="/dashboard/admin/partners" className="mt-3 inline-block text-sm font-semibold text-[#10662A]">Approve login on Partner Applications</a>
+        <p className="mt-3 text-sm text-[#5c4d72]">CRM partner login and employee accounts are not created from this desk.</p>
       </div>
       <div className="space-y-3">
         {queue.map((row) => (

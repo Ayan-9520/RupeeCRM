@@ -82,13 +82,13 @@ export function RudraOverview() {
       {error ? <p className="text-sm text-amber-700">{error}</p> : null}
 
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <MetricCard label="Total leads" value={connected ? metrics?.total_leads ?? 0 : null} note={connected ? "Live CRM" : "Unavailable"} />
+        <MetricCard label="Total leads" value={connected ? metrics?.total_leads ?? 0 : null} note={connected ? "Meta leads" : "Unavailable"} />
         <MetricCard label="Qualified leads" value={connected ? metrics?.qualified_leads ?? 0 : null} note={metrics?.qualified_basis || "Unavailable"} />
-        <MetricCard label="Calls completed" value={connected ? metrics?.calls_completed ?? 0 : null} note="Purchases with a call disposition" />
-        <MetricCard label="Active cases" value={connected ? metrics?.active_cases ?? 0 : null} note="Open loan cases" />
-        <MetricCard label="Logins" value={connected ? metrics?.logins ?? 0 : null} note="Logged in or later" />
-        <MetricCard label="Disbursements" value={connected ? metrics?.disbursements ?? 0 : null} note="Disbursed or later" />
-        <MetricCard label="Commission collected" value={connected ? Math.round(metrics?.commission_revenue ?? 0) : null} note="Collected case amounts" />
+        <MetricCard label="Calls completed" value={connected ? metrics?.calls_completed ?? 0 : null} note="Mock dispositions on Meta leads" />
+        <MetricCard label="Active cases" value={connected ? metrics?.active_cases ?? 0 : null} note="Open Meta lead files" />
+        <MetricCard label="Logins" value={connected ? metrics?.logins ?? 0 : null} note="CRM logins stay outside RUDRA" />
+        <MetricCard label="Disbursements" value={connected ? metrics?.disbursements ?? 0 : null} note="CRM disbursals stay outside RUDRA" />
+        <MetricCard label="Commission collected" value={connected ? Math.round(metrics?.commission_revenue ?? 0) : null} note="CRM commission stays outside RUDRA" />
         <MetricCard label="Pending documents" value={connected ? metrics?.pending_documents ?? 0 : null} note="Pending, rejected or missing" />
       </section>
 
@@ -230,7 +230,7 @@ export function RudraOverview() {
           ["Marketing", "/dashboard/rudra/marketing", "Stored campaign intelligence"],
           ["Communication", "/dashboard/rudra/conversations", "Chat and copied WhatsApp drafts"],
           ["Direct Business", "/dashboard/rudra/direct-business", "RUDRA-owned files"],
-          ["DSA Growth", "/dashboard/rudra/partner-growth", "Partner applications"],
+          ["DSA Growth", "/dashboard/rudra/partner-growth", "CRM partners stay outside"],
           ["Finance", "/dashboard/rudra/analytics", "Ledger, forecast and pilot"],
         ].map(([title, path, note]) => (
           <Link key={path} to="/dashboard/rudra/$slug" params={{ slug: path.split("/").pop() || "analytics" }} className="rounded-2xl border border-[#d8ecdd] bg-white p-4">

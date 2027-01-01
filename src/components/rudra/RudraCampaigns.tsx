@@ -4,7 +4,6 @@ import {
   createRudraCampaign,
   getRudraCampaigns,
   getRudraMetaHistory,
-  importRudraCampaignFile,
   publishRudraCampaign,
   retryRudraMetaEvents,
   type RudraCampaignRow,
@@ -61,13 +60,6 @@ export function RudraCampaigns() {
     load();
   };
 
-  const upload = async (file: File | undefined) => {
-    if (!file || !selected) return;
-    const result = await importRudraCampaignFile(selected, file);
-    setNote(`Imported ${result.imported}. Duplicates ${result.duplicates}. Rejected ${result.rejected.length}.`);
-    load();
-  };
-
   const saveExpense = async () => {
     if (!selected || !amount) return;
     await addRudraCampaignExpense(selected, { amount: Number(amount), note: "Manual campaign spend" });
@@ -80,7 +72,7 @@ export function RudraCampaigns() {
     <section className="space-y-4">
       <div className="rounded-2xl border border-[#d8ecdd] bg-white p-4">
         <h2 className="font-display text-2xl font-bold text-[#390A5D]">Campaign Manager</h2>
-        <p className="mt-1 text-sm text-[#5c4d72]">{reason} Drafts, CSV import and manual spend work without Meta credentials.</p>
+        <p className="mt-1 text-sm text-[#5c4d72]">{reason} Drafts and manual spend work without Meta credentials. Leads arrive from Meta only.</p>
         <p className="mt-2 text-xs text-[#7a7190]">Last sync: {history}</p>
       </div>
 
@@ -106,7 +98,7 @@ export function RudraCampaigns() {
       </div>
 
       <div className="rounded-2xl border border-[#d8ecdd] bg-white p-4">
-        <h3 className="font-semibold text-[#390A5D]">Import and spend</h3>
+        <h3 className="font-semibold text-[#390A5D]">Spend and Meta retry</h3>
         <div className="mt-3 flex flex-wrap gap-2">
           <select value={selected} onChange={(event) => setSelected(event.target.value)} className="rounded-lg border border-[#d8ecdd] px-3 py-2 text-sm">
             <option value="">Select campaign</option>
@@ -114,7 +106,6 @@ export function RudraCampaigns() {
               <option key={row.id} value={row.id}>{row.name}</option>
             ))}
           </select>
-          <input type="file" accept=".csv,.xlsx" onChange={(event) => void upload(event.target.files?.[0])} className="text-sm" />
           <input value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="Manual spend" className="rounded-lg border border-[#d8ecdd] px-3 py-2 text-sm" />
           <button type="button" onClick={() => void saveExpense()} className="rounded-lg border border-[#d8ecdd] px-3 py-1.5 text-xs font-semibold text-[#390A5D]">Store spend</button>
           <button type="button" onClick={() => selected && void publishRudraCampaign(selected).then((result) => setNote(result.note))} className="rounded-lg border border-[#d8ecdd] px-3 py-1.5 text-xs font-semibold text-[#390A5D]">Publish stays blocked</button>

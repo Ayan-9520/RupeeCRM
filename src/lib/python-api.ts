@@ -1,4 +1,16 @@
 const API_URL = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "") || "http://127.0.0.1:8000";
+const RUDRA_TOKEN_KEY = "rd_rudra_token";
+
+function rudraApiUrl(): string {
+  const configured = (import.meta.env.VITE_RUDRA_API_URL as string | undefined)?.replace(/\/$/, "");
+  if (configured) return configured;
+  if (typeof window !== "undefined" && window.location.hostname.endsWith("rupeedial.com")) {
+    return `${window.location.origin}/rudra-api`;
+  }
+  return "http://127.0.0.1:8010";
+}
+
+const RUDRA_API_URL = rudraApiUrl();
 
 export const CRM_API_URL = API_URL;
 const TOKEN_KEY = "rd_crm_token";
@@ -137,6 +149,56 @@ export async function createCommunityPost(body: string, topic = ""): Promise<Com
 
 export async function toggleCommunityLike(id: string): Promise<{ liked: boolean; like_count: number }> {
   return request(`/api/public/community/posts/${id}/like`, { method: "POST" });
+}
+
+async function ensureRudraToken(): Promise<string> {
+  if (typeof window !== "undefined") {
+    const stored = localStorage.getItem(RUDRA_TOKEN_KEY);
+    if (stored) return stored;
+  }
+  const email = (import.meta.env.VITE_RUDRA_EMAIL as string | undefined) || "admin@rudra.local";
+  const password = (import.meta.env.VITE_RUDRA_PASSWORD as string | undefined) || "Rudra@12345";
+  const res = await fetch(`${RUDRA_API_URL}/api/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
+  if (!res.ok) throw new Error("RUDRA standalone login failed");
+  const body = (await res.json()) as { token: string };
+  if (typeof window !== "undefined") localStorage.setItem(RUDRA_TOKEN_KEY, body.token);
+  return body.token;
+}
+
+async function rudraRequest<T>(path: string, init: RequestInit = {}, retried = false): Promise<T> {
+  const headers = new Headers(init.headers);
+  if (!headers.has("Content-Type") && init.body && !(init.body instanceof FormData)) {
+    headers.set("Content-Type", "application/json");
+  }
+  headers.set("Authorization", `Bearer ${await ensureRudraToken()}`);
+  const res = await fetch(`${RUDRA_API_URL}${path}`, { ...init, headers });
+  if (res.status === 401 && typeof window !== "undefined") {
+    localStorage.removeItem(RUDRA_TOKEN_KEY);
+    if (!retried) return rudraRequest<T>(path, init, true);
+  }
+  if (!res.ok) {
+    let detail = `Request failed (${res.status})`;
+    try {
+      const body = await res.json();
+      if (typeof body?.detail === "string") detail = body.detail;
+    } catch {
+      /* ignore */
+    }
+    throw new Error(detail);
+  }
+  return res.json() as Promise<T>;
+}
+
+async function rudraRequestBlob(path: string): Promise<Blob> {
+  const headers = new Headers();
+  headers.set("Authorization", `Bearer ${await ensureRudraToken()}`);
+  const res = await fetch(`${RUDRA_API_URL}${path}`, { headers });
+  if (!res.ok) throw new Error(`Request failed (${res.status})`);
+  return res.blob();
 }
 
 export async function requestBlob(path: string): Promise<Blob> {
@@ -2023,15 +2085,15 @@ export type RudraOverviewPayload = {
 };
 
 export async function getRudraOverview(): Promise<RudraOverviewPayload> {
-  return request("/api/rudra/overview");
+  return rudraRequest("/api/rudra/overview");
 }
 
 export async function postRudraCommand(command: string): Promise<RudraTask> {
-  return request("/api/rudra/commands", { method: "POST", body: JSON.stringify({ command }) });
+  return rudraRequest("/api/rudra/commands", { method: "POST", body: JSON.stringify({ command }) });
 }
 
 export async function getRudraTask(id: string): Promise<RudraTask> {
-  return request(`/api/rudra/tasks/${id}`);
+  return rudraRequest(`/api/rudra/tasks/${id}`);
 }
 
 export async function waitForRudraTask(task: RudraTask): Promise<RudraTask> {
@@ -2045,11 +2107,11 @@ export async function waitForRudraTask(task: RudraTask): Promise<RudraTask> {
 }
 
 export async function getRudraApprovals(): Promise<{ approvals: RudraApproval[] }> {
-  return request("/api/rudra/approvals");
+  return rudraRequest("/api/rudra/approvals");
 }
 
 export async function decideRudraApproval(id: string, decision: string, reason: string): Promise<RudraApproval> {
-  return request(`/api/rudra/approvals/${id}`, { method: "POST", body: JSON.stringify({ decision, reason }) });
+  return rudraRequest(`/api/rudra/approvals/${id}`, { method: "POST", body: JSON.stringify({ decision, reason }) });
 }
 
 export type RudraProvider = {
@@ -2066,31 +2128,31 @@ export type RudraProvider = {
 };
 
 export async function getRudraIntegrations(): Promise<{ meta: { live: boolean }; external_actions_enabled: boolean; live_ads: boolean; providers: RudraProvider[]; note: string }> {
-  return request("/api/rudra/integrations");
+  return rudraRequest("/api/rudra/integrations");
 }
 
 export async function configureRudraIntegration(provider: string, body: Record<string, unknown>): Promise<RudraProvider> {
-  return request(`/api/rudra/integrations/${provider}`, { method: "POST", body: JSON.stringify(body) });
+  return rudraRequest(`/api/rudra/integrations/${provider}`, { method: "POST", body: JSON.stringify(body) });
 }
 
 export async function testRudraIntegration(provider: string): Promise<{ provider_called: boolean; message: string }> {
-  return request(`/api/rudra/integrations/${provider}/test`, { method: "POST" });
+  return rudraRequest(`/api/rudra/integrations/${provider}/test`, { method: "POST" });
 }
 
 export async function disableRudraIntegration(provider: string): Promise<RudraProvider> {
-  return request(`/api/rudra/integrations/${provider}/disable`, { method: "POST" });
+  return rudraRequest(`/api/rudra/integrations/${provider}/disable`, { method: "POST" });
 }
 
 export async function getRudraSettings(): Promise<{ mode: string; paused: boolean }> {
-  return request("/api/rudra/settings");
+  return rudraRequest("/api/rudra/settings");
 }
 
 export async function saveRudraSettings(body: { mode?: string; paused?: boolean }): Promise<{ mode: string; paused: boolean }> {
-  return request("/api/rudra/settings", { method: "POST", body: JSON.stringify(body) });
+  return rudraRequest("/api/rudra/settings", { method: "POST", body: JSON.stringify(body) });
 }
 
 export async function getRudraFinance(): Promise<Record<string, unknown>> {
-  return request("/api/rudra/finance");
+  return rudraRequest("/api/rudra/finance");
 }
 
 export async function getRudraLedger(): Promise<{
@@ -2099,15 +2161,15 @@ export async function getRudraLedger(): Promise<{
   note: string;
   profitability: { snapshot: Record<string, unknown>; channels: { channel: string; profit: number }[] };
 }> {
-  return request("/api/rudra/ledger");
+  return rudraRequest("/api/rudra/ledger");
 }
 
 export async function saveRudraExpense(body: Record<string, unknown>): Promise<{ id: string; status: string; paid: boolean }> {
-  return request("/api/rudra/ledger", { method: "POST", body: JSON.stringify(body) });
+  return rudraRequest("/api/rudra/ledger", { method: "POST", body: JSON.stringify(body) });
 }
 
 export async function reviewRudraExpense(id: string, decision: string): Promise<{ id: string; status: string; paid: boolean }> {
-  return request(`/api/rudra/ledger/${id}/review`, { method: "POST", body: JSON.stringify({ decision }) });
+  return rudraRequest(`/api/rudra/ledger/${id}/review`, { method: "POST", body: JSON.stringify({ decision }) });
 }
 
 export async function getRudraForecast(): Promise<{
@@ -2116,7 +2178,7 @@ export async function getRudraForecast(): Promise<{
   assumptions: string[];
   guaranteed: boolean;
 }> {
-  return request("/api/rudra/forecast");
+  return rudraRequest("/api/rudra/forecast");
 }
 
 export async function getRudraPilot(): Promise<{
@@ -2127,19 +2189,19 @@ export async function getRudraPilot(): Promise<{
   alerts: string[];
   note: string;
 }> {
-  return request("/api/rudra/pilot");
+  return rudraRequest("/api/rudra/pilot");
 }
 
 export async function simulateRudraPilot(body: Record<string, unknown>): Promise<{ revenue: number; simulation: boolean; actual: boolean; note: string }> {
-  return request("/api/rudra/pilot/simulate", { method: "POST", body: JSON.stringify(body) });
+  return rudraRequest("/api/rudra/pilot/simulate", { method: "POST", body: JSON.stringify(body) });
 }
 
 export async function generateRudraReport(kind = "monthly_mis"): Promise<{ id: string; kind: string }> {
-  return request("/api/rudra/reports", { method: "POST", body: JSON.stringify({ kind }) });
+  return rudraRequest("/api/rudra/reports", { method: "POST", body: JSON.stringify({ kind }) });
 }
 
 export async function downloadRudraReport(kind: string, format: string): Promise<Blob> {
-  return requestBlob(`/api/rudra/reports/export?kind=${encodeURIComponent(kind)}&format=${encodeURIComponent(format)}`);
+  return rudraRequestBlob(`/api/rudra/reports/export?kind=${encodeURIComponent(kind)}&format=${encodeURIComponent(format)}`);
 }
 
 export type RudraCampaignRow = {
@@ -2188,37 +2250,37 @@ export type RudraMarketingPayload = {
 };
 
 export async function getRudraCampaigns(): Promise<{ campaigns: RudraCampaignRow[]; meta: { live: boolean; reason: string }; live_ads: boolean }> {
-  return request("/api/rudra/campaigns");
+  return rudraRequest("/api/rudra/campaigns");
 }
 
 export async function createRudraCampaign(body: Record<string, unknown>): Promise<RudraCampaignRow> {
-  return request("/api/rudra/campaigns", { method: "POST", body: JSON.stringify(body) });
+  return rudraRequest("/api/rudra/campaigns", { method: "POST", body: JSON.stringify(body) });
 }
 
 export async function importRudraCampaignFile(campaignId: string, file: File): Promise<{ imported: number; duplicates: number; rejected: { row: string; reason: string }[] }> {
   const data = new FormData();
   data.append("file", file);
-  return request(`/api/rudra/campaigns/${campaignId}/import`, { method: "POST", body: data });
+  return rudraRequest(`/api/rudra/campaigns/${campaignId}/import`, { method: "POST", body: data });
 }
 
 export async function addRudraCampaignExpense(campaignId: string, body: { amount: number; spent_on?: string; note?: string }): Promise<Record<string, unknown>> {
-  return request(`/api/rudra/campaigns/${campaignId}/expenses`, { method: "POST", body: JSON.stringify(body) });
+  return rudraRequest(`/api/rudra/campaigns/${campaignId}/expenses`, { method: "POST", body: JSON.stringify(body) });
 }
 
 export async function publishRudraCampaign(campaignId: string): Promise<{ published: boolean; note: string }> {
-  return request(`/api/rudra/campaigns/${campaignId}/publish`, { method: "POST" });
+  return rudraRequest(`/api/rudra/campaigns/${campaignId}/publish`, { method: "POST" });
 }
 
 export async function getRudraMarketing(): Promise<RudraMarketingPayload> {
-  return request("/api/rudra/marketing");
+  return rudraRequest("/api/rudra/marketing");
 }
 
 export async function getRudraMetaHistory(): Promise<{ meta: { live: boolean; reason: string }; runs: { id: string; kind: string; status: string; created_at: string | null }[]; events: { id: string; platform: string; status: string; leadgen_id: string }[] }> {
-  return request("/api/rudra/meta/history");
+  return rudraRequest("/api/rudra/meta/history");
 }
 
 export async function retryRudraMetaEvents(): Promise<{ retried: number; live: boolean }> {
-  return request("/api/rudra/meta/retry", { method: "POST" });
+  return rudraRequest("/api/rudra/meta/retry", { method: "POST" });
 }
 
 export type RudraDeskLead = {
@@ -2240,29 +2302,29 @@ export type RudraDeskLead = {
 };
 
 export async function getRudraLeads(): Promise<{ leads: RudraDeskLead[]; alerts: { id: string; title: string }[]; scoring: string }> {
-  return request("/api/rudra/leads");
+  return rudraRequest("/api/rudra/leads");
 }
 
 export async function createRudraLead(body: Record<string, unknown>): Promise<{ duplicate: boolean; lead: RudraDeskLead }> {
-  return request("/api/rudra/leads", { method: "POST", body: JSON.stringify(body) });
+  return rudraRequest("/api/rudra/leads", { method: "POST", body: JSON.stringify(body) });
 }
 
 export async function importRudraLeads(file: File): Promise<{ created: number; duplicates: number; rejected: { row: string; reason: string }[] }> {
   const data = new FormData();
   data.append("file", file);
-  return request("/api/rudra/leads/import", { method: "POST", body: data });
+  return rudraRequest("/api/rudra/leads/import", { method: "POST", body: data });
 }
 
 export async function assignRudraLead(leadId: string, userId: string, reassign = false): Promise<RudraDeskLead> {
-  return request(`/api/rudra/leads/${leadId}/assign`, { method: "POST", body: JSON.stringify({ user_id: userId, reassign }) });
+  return rudraRequest(`/api/rudra/leads/${leadId}/assign`, { method: "POST", body: JSON.stringify({ user_id: userId, reassign }) });
 }
 
 export async function followupRudraLead(leadId: string, followup_at: string): Promise<RudraDeskLead> {
-  return request(`/api/rudra/leads/${leadId}/followup`, { method: "POST", body: JSON.stringify({ followup_at }) });
+  return rudraRequest(`/api/rudra/leads/${leadId}/followup`, { method: "POST", body: JSON.stringify({ followup_at }) });
 }
 
 export async function consentRudraLead(leadId: string, body: { consent: boolean; opt_out: boolean; reason?: string }): Promise<RudraDeskLead> {
-  return request(`/api/rudra/leads/${leadId}/consent`, { method: "POST", body: JSON.stringify(body) });
+  return rudraRequest(`/api/rudra/leads/${leadId}/consent`, { method: "POST", body: JSON.stringify(body) });
 }
 
 export type RudraKnowledgeArticle = {
@@ -2278,23 +2340,23 @@ export type RudraKnowledgeArticle = {
 };
 
 export async function getRudraKnowledge(): Promise<{ articles: RudraKnowledgeArticle[]; expired_alerts: RudraKnowledgeArticle[] }> {
-  return request("/api/rudra/knowledge");
+  return rudraRequest("/api/rudra/knowledge");
 }
 
 export async function saveRudraKnowledge(body: Record<string, unknown>): Promise<RudraKnowledgeArticle> {
-  return request("/api/rudra/knowledge", { method: "POST", body: JSON.stringify(body) });
+  return rudraRequest("/api/rudra/knowledge", { method: "POST", body: JSON.stringify(body) });
 }
 
 export async function publishRudraKnowledge(id: string): Promise<RudraKnowledgeArticle> {
-  return request(`/api/rudra/knowledge/${id}/publish`, { method: "POST" });
+  return rudraRequest(`/api/rudra/knowledge/${id}/publish`, { method: "POST" });
 }
 
 export async function getRudraConversations(): Promise<{ conversations: { id: string; phone: string; summary: string; escalated: boolean; language: string }[]; memory: { phone: string; product_preference: string; requirements: string }[] }> {
-  return request("/api/rudra/conversations");
+  return rudraRequest("/api/rudra/conversations");
 }
 
 export async function postRudraChat(body: Record<string, unknown>): Promise<{ conversation_id: string; reply: string; engine: string; model_powered: boolean }> {
-  return request("/api/rudra/chat", { method: "POST", body: JSON.stringify(body) });
+  return rudraRequest("/api/rudra/chat", { method: "POST", body: JSON.stringify(body) });
 }
 
 export async function getRudraTelecalling(): Promise<{
@@ -2308,19 +2370,19 @@ export async function getRudraTelecalling(): Promise<{
   adapter: { live: boolean; placed: boolean; reason: string };
   note: string;
 }> {
-  return request("/api/rudra/telecalling");
+  return rudraRequest("/api/rudra/telecalling");
 }
 
 export async function assignRudraCaller(leadId: string, callerUserId: string): Promise<Record<string, unknown>> {
-  return request(`/api/rudra/telecalling/${leadId}/assign`, { method: "POST", body: JSON.stringify({ caller_user_id: callerUserId }) });
+  return rudraRequest(`/api/rudra/telecalling/${leadId}/assign`, { method: "POST", body: JSON.stringify({ caller_user_id: callerUserId }) });
 }
 
 export async function saveRudraDisposition(leadId: string, body: Record<string, unknown>): Promise<{ disposition: string; placed: boolean }> {
-  return request(`/api/rudra/telecalling/${leadId}/disposition`, { method: "POST", body: JSON.stringify(body) });
+  return rudraRequest(`/api/rudra/telecalling/${leadId}/disposition`, { method: "POST", body: JSON.stringify(body) });
 }
 
 export async function mockRudraCall(leadId: string): Promise<{ session: string; placed: boolean }> {
-  return request(`/api/rudra/telecalling/${leadId}/mock`, { method: "POST" });
+  return rudraRequest(`/api/rudra/telecalling/${leadId}/mock`, { method: "POST" });
 }
 
 export async function getRudraWhatsApp(): Promise<{
@@ -2331,19 +2393,19 @@ export async function getRudraWhatsApp(): Promise<{
   adapter: { live: boolean; sent: boolean; reason: string };
   note: string;
 }> {
-  return request("/api/rudra/whatsapp");
+  return rudraRequest("/api/rudra/whatsapp");
 }
 
 export async function draftRudraWhatsApp(body: Record<string, unknown>): Promise<{ id: string; status: string; sent: boolean }> {
-  return request("/api/rudra/whatsapp/drafts", { method: "POST", body: JSON.stringify(body) });
+  return rudraRequest("/api/rudra/whatsapp/drafts", { method: "POST", body: JSON.stringify(body) });
 }
 
 export async function reviewRudraWhatsApp(id: string, decision: string): Promise<{ id: string; status: string; sent: boolean }> {
-  return request(`/api/rudra/whatsapp/messages/${id}/review`, { method: "POST", body: JSON.stringify({ decision }) });
+  return rudraRequest(`/api/rudra/whatsapp/messages/${id}/review`, { method: "POST", body: JSON.stringify({ decision }) });
 }
 
 export async function copyRudraWhatsApp(id: string): Promise<{ copy_text: string; sent: boolean; manual_only: boolean }> {
-  return request(`/api/rudra/whatsapp/messages/${id}/copy`, { method: "POST" });
+  return rudraRequest(`/api/rudra/whatsapp/messages/${id}/copy`, { method: "POST" });
 }
 
 export type RudraCalcPolicy = {
@@ -2359,15 +2421,15 @@ export type RudraCalcPolicy = {
 };
 
 export async function getRudraCalculators(): Promise<{ policies: RudraCalcPolicy[]; runs: { id: string; kind: string; product: string; outputs: Record<string, unknown> }[]; disclaimer: string }> {
-  return request("/api/rudra/calculators");
+  return rudraRequest("/api/rudra/calculators");
 }
 
 export async function runRudraCalculator(body: Record<string, unknown>): Promise<Record<string, unknown>> {
-  return request("/api/rudra/calculators", { method: "POST", body: JSON.stringify(body) });
+  return rudraRequest("/api/rudra/calculators", { method: "POST", body: JSON.stringify(body) });
 }
 
 export async function saveRudraCalcPolicy(product: string, body: Record<string, unknown>): Promise<RudraCalcPolicy> {
-  return request(`/api/rudra/calculators/policies/${product}`, { method: "PATCH", body: JSON.stringify(body) });
+  return rudraRequest(`/api/rudra/calculators/policies/${product}`, { method: "PATCH", body: JSON.stringify(body) });
 }
 
 export type RudraDocJob = {
@@ -2392,7 +2454,7 @@ export async function getRudraDocuments(product = "lap"): Promise<{
   ocr_available: boolean;
   note: string;
 }> {
-  return request(`/api/rudra/documents?product=${encodeURIComponent(product)}`);
+  return rudraRequest(`/api/rudra/documents?product=${encodeURIComponent(product)}`);
 }
 
 export async function uploadRudraDocument(file: File, product: string, docSlug: string): Promise<RudraDocJob> {
@@ -2400,11 +2462,11 @@ export async function uploadRudraDocument(file: File, product: string, docSlug: 
   data.append("file", file);
   data.append("product", product);
   data.append("doc_slug", docSlug);
-  return request("/api/rudra/documents", { method: "POST", body: data });
+  return rudraRequest("/api/rudra/documents", { method: "POST", body: data });
 }
 
 export async function reviewRudraDocument(id: string, status: string, notes = ""): Promise<RudraDocJob> {
-  return request(`/api/rudra/documents/${id}/review`, { method: "POST", body: JSON.stringify({ status, notes }) });
+  return rudraRequest(`/api/rudra/documents/${id}/review`, { method: "POST", body: JSON.stringify({ status, notes }) });
 }
 
 export type RudraLenderPolicy = {
@@ -2425,15 +2487,15 @@ export async function getRudraLenders(): Promise<{
   analytics: { lenders: { lender: string; cases: number; approval_ratio: number | null }[]; published_policies: number; note: string };
   note: string;
 }> {
-  return request("/api/rudra/lenders");
+  return rudraRequest("/api/rudra/lenders");
 }
 
 export async function saveRudraLenderPolicy(body: Record<string, unknown>): Promise<RudraLenderPolicy> {
-  return request("/api/rudra/lenders", { method: "POST", body: JSON.stringify(body) });
+  return rudraRequest("/api/rudra/lenders", { method: "POST", body: JSON.stringify(body) });
 }
 
 export async function publishRudraLenderPolicy(id: string): Promise<RudraLenderPolicy> {
-  return request(`/api/rudra/lenders/${id}/publish`, { method: "POST" });
+  return rudraRequest(`/api/rudra/lenders/${id}/publish`, { method: "POST" });
 }
 
 export async function matchRudraLenders(body: Record<string, unknown>): Promise<{
@@ -2444,7 +2506,7 @@ export async function matchRudraLenders(body: Record<string, unknown>): Promise<
   ltv_percent: number | null;
   published_policies: number;
 }> {
-  return request("/api/rudra/lenders/match", { method: "POST", body: JSON.stringify(body) });
+  return rudraRequest("/api/rudra/lenders/match", { method: "POST", body: JSON.stringify(body) });
 }
 
 export async function getRudraDirect(): Promise<{
@@ -2454,19 +2516,19 @@ export async function getRudraDirect(): Promise<{
   analytics: { files: number; disbursed: number; revenue_recorded: number; conversion_percent: number };
   note: string;
 }> {
-  return request("/api/rudra/direct");
+  return rudraRequest("/api/rudra/direct");
 }
 
 export async function startRudraDirect(leadId: string): Promise<{ id: string; stage: string }> {
-  return request("/api/rudra/direct", { method: "POST", body: JSON.stringify({ lead_id: leadId }) });
+  return rudraRequest("/api/rudra/direct", { method: "POST", body: JSON.stringify({ lead_id: leadId }) });
 }
 
 export async function advanceRudraDirect(fileId: string, body: Record<string, unknown> = {}): Promise<{ id: string; stage: string }> {
-  return request(`/api/rudra/direct/${fileId}/advance`, { method: "POST", body: JSON.stringify(body) });
+  return rudraRequest(`/api/rudra/direct/${fileId}/advance`, { method: "POST", body: JSON.stringify(body) });
 }
 
 export async function reviewRudraDirect(fileId: string, decision: string): Promise<{ id: string; human_review: string }> {
-  return request(`/api/rudra/direct/${fileId}/review`, { method: "POST", body: JSON.stringify({ decision }) });
+  return rudraRequest(`/api/rudra/direct/${fileId}/review`, { method: "POST", body: JSON.stringify({ decision }) });
 }
 
 export async function getRudraDsa(): Promise<{
@@ -2483,7 +2545,7 @@ export async function getRudraDsa(): Promise<{
   performance: { name: string; cases: number; disbursed: number; active: boolean }[];
   commission: { estimated_payable: number; note: string };
 }> {
-  return request("/api/rudra/dsa");
+  return rudraRequest("/api/rudra/dsa");
 }
 
 export async function getRudraOnboarding(): Promise<{
@@ -2491,15 +2553,15 @@ export async function getRudraOnboarding(): Promise<{
   note: string;
   activation_path: string;
 }> {
-  return request("/api/rudra/onboarding");
+  return rudraRequest("/api/rudra/onboarding");
 }
 
 export async function saveRudraPartnerOps(id: string, body: Record<string, unknown>): Promise<{ id: string; ready_for_activation: boolean }> {
-  return request(`/api/rudra/dsa/${id}`, { method: "PATCH", body: JSON.stringify(body) });
+  return rudraRequest(`/api/rudra/dsa/${id}`, { method: "PATCH", body: JSON.stringify(body) });
 }
 
 export async function requestRudraActivation(id: string): Promise<{ id: string; activation_requested: boolean }> {
-  return request(`/api/rudra/dsa/${id}/activation`, { method: "POST" });
+  return rudraRequest(`/api/rudra/dsa/${id}/activation`, { method: "POST" });
 }
 
 export { API_URL };
