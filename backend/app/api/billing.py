@@ -16,7 +16,7 @@ from app.api.deps import get_current_user
 from app.core.config import settings
 from app.core.security import hash_password
 from app.db.session import get_db
-from app.models import BillingPayment, User
+from app.models import AuditEvent, BillingPayment, User
 from app.plans import PLANS, cycle_price
 from app.services.audit import write_audit
 from app.services.partners import generate_temp_password
@@ -160,6 +160,39 @@ def billing_me(db: Session = Depends(get_db), user: User = Depends(get_current_u
         team=team,
         available_plans=plans_out,
     )
+
+
+WALLET_ACTIONS = ("joining_credit", "lead_purchase", "wallet_credit")
+
+
+@router.get("/wallet-history")
+def wallet_history(db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> dict:
+    if user.role not in {"dsa", "affiliate"}:
+        raise HTTPException(status_code=403, detail="Wallet history is limited to partner logins")
+    owner = _get_owner(db, user)
+    rows = (
+        db.query(AuditEvent)
+        .filter(
+            AuditEvent.action.in_(WALLET_ACTIONS),
+            (AuditEvent.actor_user_id.in_({user.id, owner.id})) | (AuditEvent.entity_id == str(owner.id)),
+        )
+        .order_by(AuditEvent.created_at.desc())
+        .limit(100)
+        .all()
+    )
+    items = []
+    for row in rows:
+        detail = row.detail or {}
+        items.append(
+            {
+                "id": str(row.id),
+                "action": row.action,
+                "entity_id": row.entity_id,
+                "amount": detail.get("amount", detail.get("price", detail.get("credited"))),
+                "created_at": row.created_at.isoformat() if row.created_at else "",
+            }
+        )
+    return {"wallet_balance": float(owner.wallet_balance or 0), "items": items}
 
 
 def _apply_plan(db: Session, owner: User, plan_id: str, cycle: str, record_payment: bool = True) -> str:

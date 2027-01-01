@@ -91,4 +91,4 @@ def customer_home(db: Session = Depends(get_db), user: User = Depends(get_curren
     if user.role not in {"customer", "admin", "ceo", "super_admin"}:
         raise HTTPException(status_code=403, detail="Customer login required")
     rows = applications_for(db, user)
-    return {"applications": rows, "advisor": "RupeeDial expert", "support_path": "/expert"}
+    return {"applications": rows, "advisor": "RupeeDial expert", "support_path": "/expert", "approval_guaranteed": False}

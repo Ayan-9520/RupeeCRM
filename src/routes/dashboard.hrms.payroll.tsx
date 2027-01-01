@@ -2,10 +2,9 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { getBillingMe, getCrmUser } from "@/lib/python-api";
 import { useBillingEntitlements } from "@/hooks/use-billing-entitlements";
 import { MarketingUpgradeGate } from "@/components/marketing/MarketingUpgradeGate";
-import { loadPayslips, savePayslips, monthKey, type PayslipRow } from "@/lib/hrms-local";
+import { createPayslip, listHrmsStaff, monthKey } from "@/lib/hrms-api";
 
 export const Route = createFileRoute("/dashboard/hrms/payroll")({
   head: () => ({ meta: [{ title: "Payroll — RupeeOne" }] }),
@@ -14,7 +13,6 @@ export const Route = createFileRoute("/dashboard/hrms/payroll")({
 
 function PayrollPage() {
   const { hrmsFull, loading: entLoading } = useBillingEntitlements();
-  const [scope, setScope] = useState("default");
   const [members, setMembers] = useState<{ id: string; full_name: string }[]>([]);
   const [month, setMonth] = useState(monthKey());
   const [basic, setBasic] = useState(25000);
@@ -29,10 +27,8 @@ function PayrollPage() {
     }
     (async () => {
       try {
-        const me = await getBillingMe();
-        const owner = me.team.find((t) => t.is_owner)?.id || getCrmUser()?.id || "default";
-        setScope(owner);
-        setMembers(me.team.filter((t) => t.is_active).map((t) => ({ id: t.id, full_name: t.full_name })));
+        const staff = await listHrmsStaff();
+        setMembers(staff.map((t) => ({ id: t.id, full_name: t.full_name })));
       } catch (e) {
         toast.error(e instanceof Error ? e.message : "Load failed");
       } finally {
@@ -41,22 +37,15 @@ function PayrollPage() {
     })();
   }, [hrmsFull]);
 
-  const runPayroll = () => {
-    const existing = loadPayslips(scope).filter((p) => p.month !== month);
-    const net = Math.max(0, basic + allowances - deductions);
-    const generated: PayslipRow[] = members.map((m) => ({
-      id: crypto.randomUUID(),
-      user_id: m.id,
-      name: m.full_name,
-      month,
-      basic,
-      allowances,
-      deductions,
-      net,
-      created_at: new Date().toISOString(),
-    }));
-    savePayslips(scope, [...generated, ...existing]);
-    toast.success(`Generated ${generated.length} payslips for ${month}`);
+  const runPayroll = async () => {
+    try {
+      for (const member of members) {
+        await createPayslip({ user_id: member.id, month, basic, allowances, deductions });
+      }
+      toast.success(`Generated ${members.length} payslips for ${month}`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Payroll failed");
+    }
   };
 
   if (entLoading || loading) {
@@ -81,7 +70,7 @@ function PayrollPage() {
       <div>
         <h2 className="font-display text-lg font-bold text-[#390A5D]">Payroll light</h2>
         <p className="text-xs text-[#5c4d72]">
-          Same CTC template applied to all active seats for the month. Statutory automation later.
+          Payslips are stored in the CRM database. Statutory automation later.
         </p>
       </div>
       <div className="rounded-2xl border border-[#d8ecdd] bg-white p-5 space-y-3">

@@ -1,10 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
-import { getBillingMe, getCrmUser } from "@/lib/python-api";
 import { useBillingEntitlements } from "@/hooks/use-billing-entitlements";
 import { MarketingUpgradeGate } from "@/components/marketing/MarketingUpgradeGate";
-import { loadPayslips, type PayslipRow } from "@/lib/hrms-local";
+import { loadPayslips, type PayslipRow } from "@/lib/hrms-api";
 
 export const Route = createFileRoute("/dashboard/hrms/payslips/")({
   head: () => ({ meta: [{ title: "Payslips — RupeeOne" }] }),
@@ -23,9 +22,7 @@ function PayslipsPage() {
     }
     (async () => {
       try {
-        const me = await getBillingMe();
-        const owner = me.team.find((t) => t.is_owner)?.id || getCrmUser()?.id || "default";
-        setRows(loadPayslips(owner));
+        setRows(await loadPayslips());
       } finally {
         setLoading(false);
       }

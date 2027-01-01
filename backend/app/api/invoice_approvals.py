@@ -324,15 +324,15 @@ def pay(
     user: User = Depends(require_staff),
 ) -> QueueRow:
     row, partner = _load(db, request_id)
+    if not can_act(user, row, partner):
+        raise HTTPException(status_code=403, detail="Only Accounts can record the payment")
     if row.status == "paid" or row.stage == "paid":
         raise HTTPException(status_code=400, detail="This invoice is already paid")
     snap = dict(row.bank_snapshot or {})
-    if not snap.get("lender_confirmed_at") or not snap.get("invoice_confirmed_at"):
-        raise HTTPException(status_code=400, detail="Confirm the lender payout, then confirm the invoice, before payment")
     if row.stage != "accounts":
         raise HTTPException(status_code=400, detail="Invoice is not at the Accounts step")
-    if not can_act(user, row, partner):
-        raise HTTPException(status_code=403, detail="Only Accounts can record the payment")
+    if not snap.get("lender_confirmed_at") or not snap.get("invoice_confirmed_at"):
+        raise HTTPException(status_code=400, detail="Confirm the lender payout, then confirm the invoice, before payment")
     if not snap.get("payment_proof_key"):
         raise HTTPException(status_code=400, detail="Upload the payment proof before marking this invoice paid")
     ref = body.transaction_id.strip()

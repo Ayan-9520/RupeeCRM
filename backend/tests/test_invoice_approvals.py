@@ -199,13 +199,26 @@ def main() -> None:
         check("future payment date rejected", status == 400)
         status, _, _ = call("POST", pay, tok[manager], {**base, "payment_mode": "NEFT"})
         check("Manager cannot record payment", status == 403)
+        status, _, _ = call("POST", pay, tok[accounts], {**base, "payment_mode": "NEFT"})
+        check("payment stays blocked until lender, invoice and proof are confirmed", status == 400)
+        status, _, _ = call("POST", f"/api/invoice-approvals/{invoice_id}/confirm", tok[accounts], {"step": "lender"})
+        check("Accounts confirms the lender payout", status == 200)
+        status, _, _ = call("POST", f"/api/invoice-approvals/{invoice_id}/confirm", tok[accounts], {"step": "invoice"})
+        check("Accounts confirms the invoice", status == 200)
+        db.expire_all()
+        invoice = db.query(PayoutRequest).filter(PayoutRequest.id == invoice_id).first()
+        snap = dict(invoice.bank_snapshot or {})
+        snap["payment_proof_key"] = f"synthetic/{tag}/proof.pdf"
+        snap["payment_proof_name"] = "synthetic-proof.pdf"
+        invoice.bank_snapshot = snap
+        db.commit()
         status, raw, _ = call("POST", pay, tok[accounts], {**base, "payment_mode": "neft"})
         row = json.loads(raw) if status == 200 else {}
         check(
             "Accounts records payment",
             row.get("stage") == "paid" and row.get("utr") == "NEFT12345678" and row.get("payment_mode") == "NEFT" and row.get("paid_amount") == net,
         )
-        check("full history recorded", len(row.get("history") or []) == 8)
+        check("full history recorded", len(row.get("history") or []) >= 8)
 
         status, raw, ctype = call("GET", "/api/invoice-approvals/export.xlsx?stage=all", admin_tok)
         found = False

@@ -174,6 +174,7 @@ export const NAV_ITEMS: NavItem[] = [
   { title: "Lead Pricing", url: "/dashboard/admin/pricing", roles: ADMIN_ROLES, group: "admin" },
   { title: "Commission Rules", url: "/dashboard/admin/commissions", roles: ADMIN_ROLES, group: "admin" },
   { title: "Payout Grids", url: "/dashboard/admin/payout-grids", roles: ADMIN_ROLES, group: "admin" },
+  { title: "Partner Contests", url: "/dashboard/admin/contests", roles: ADMIN_ROLES, group: "admin" },
   { title: "Payouts", url: "/dashboard/admin/payouts", roles: ADMIN_ROLES, group: "admin" },
   { title: "Invoice approvals", url: "/dashboard/invoice-approvals", roles: ADMIN_ROLES, group: "main" },
   { title: "Finance report", url: "/dashboard/finance", roles: ADMIN_ROLES, group: "admin" },

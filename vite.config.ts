@@ -29,7 +29,7 @@ export default defineConfig({
     port: 8080,
     host: "::",
     watch: {
-      ignored: ["**/backups/**"],
+      ignored: ["**/backups/**", "**/rudra-ai/**", "**/__pycache__/**"],
     },
   },
 });

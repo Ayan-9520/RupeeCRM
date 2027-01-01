@@ -2,15 +2,15 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { getBillingMe, getCrmUser } from "@/lib/python-api";
 import { useBillingEntitlements } from "@/hooks/use-billing-entitlements";
 import { MarketingUpgradeGate } from "@/components/marketing/MarketingUpgradeGate";
 import {
+  listHrmsStaff,
   loadAttendance,
-  saveAttendance,
+  saveAttendanceCell,
   monthKey,
   type AttStatus,
-} from "@/lib/hrms-local";
+} from "@/lib/hrms-api";
 
 export const Route = createFileRoute("/dashboard/hrms/attendance")({
   head: () => ({ meta: [{ title: "Attendance — RupeeOne" }] }),
@@ -19,7 +19,6 @@ export const Route = createFileRoute("/dashboard/hrms/attendance")({
 
 function AttendancePage() {
   const { hrmsSoft, loading: entLoading } = useBillingEntitlements();
-  const [scope, setScope] = useState("default");
   const [members, setMembers] = useState<{ id: string; full_name: string }[]>([]);
   const [month, setMonth] = useState(monthKey());
   const [grid, setGrid] = useState<Record<string, Record<string, AttStatus>>>({});
@@ -38,12 +37,9 @@ function AttendancePage() {
     }
     (async () => {
       try {
-        const me = await getBillingMe();
-        const owner =
-          me.team.find((t) => t.is_owner)?.id || getCrmUser()?.id || "default";
-        setScope(owner);
-        setMembers(me.team.filter((t) => t.is_active).map((t) => ({ id: t.id, full_name: t.full_name })));
-        setGrid(loadAttendance(owner, month));
+        const staff = await listHrmsStaff();
+        setMembers(staff.map((t) => ({ id: t.id, full_name: t.full_name })));
+        setGrid(await loadAttendance(month));
       } catch (e) {
         toast.error(e instanceof Error ? e.message : "Load failed");
       } finally {
@@ -52,7 +48,7 @@ function AttendancePage() {
     })();
   }, [hrmsSoft, month]);
 
-  const cycle = (userId: string, day: string) => {
+  const cycle = async (userId: string, day: string) => {
     const cur = grid[userId]?.[day] || "";
     const next: AttStatus = cur === "" ? "P" : cur === "P" ? "A" : cur === "A" ? "L" : "";
     const nextGrid = {
@@ -60,7 +56,12 @@ function AttendancePage() {
       [userId]: { ...(grid[userId] || {}), [day]: next },
     };
     setGrid(nextGrid);
-    saveAttendance(scope, nextGrid, month);
+    try {
+      await saveAttendanceCell(userId, `${month}-${day}`, next);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not save attendance");
+      setGrid(await loadAttendance(month));
+    }
   };
 
   if (entLoading || loading) {
@@ -85,7 +86,7 @@ function AttendancePage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-display text-lg font-bold text-[#390A5D]">Attendance</h2>
-          <p className="text-xs text-[#5c4d72]">Click cell: Present → Absent → Leave → clear. Saved on this device.</p>
+          <p className="text-xs text-[#5c4d72]">Click cell: Present → Absent → Leave → clear. Saved in the CRM database.</p>
         </div>
         <input
           type="month"

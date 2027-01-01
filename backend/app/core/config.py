@@ -36,6 +36,8 @@ class Settings(BaseSettings):
     telephony_api_key: str = ""
     telephony_virtual_number: str = ""
     redis_url: str = ""
+    app_env: str = "local"
+    mobile_otp_mock: bool = True
     rudra_sync_tasks: bool = False
     rudra_local_ai: bool = False
     ollama_base_url: str = ""

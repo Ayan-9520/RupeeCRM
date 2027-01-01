@@ -11,6 +11,7 @@ import secrets
 import urllib.error
 import urllib.request
 import uuid
+from datetime import datetime, timezone
 
 from app.core.security import hash_password
 from app.db.session import SessionLocal
@@ -67,6 +68,7 @@ def main() -> None:
             password_hash=hash_password(password),
             role="dsa",
             wallet_balance=200,
+            joining_credit_at=datetime.now(timezone.utc),
         )
         broke = User(
             email=f"verify-broke-{tag}@verify.rupeedial.in",
@@ -74,10 +76,18 @@ def main() -> None:
             password_hash=hash_password(password),
             role="dsa",
             wallet_balance=0,
+            joining_credit_at=datetime.now(timezone.utc),
         )
-        db.add_all([buyer, broke])
+        fresh = User(
+            email=f"verify-fresh-{tag}@verify.rupeedial.in",
+            full_name="Verify Fresh",
+            password_hash=hash_password(password),
+            role="dsa",
+            wallet_balance=0,
+        )
+        db.add_all([buyer, broke, fresh])
         db.flush()
-        user_ids += [buyer.id, broke.id]
+        user_ids += [buyer.id, broke.id, fresh.id]
         lead_a = Lead(applicant_name="Verify Lead A", full_phone="9000000001", masked_phone="90XXXXXX01", city="Pune", price=149)
         lead_b = Lead(applicant_name="Verify Lead B", full_phone="9000000002", masked_phone="90XXXXXX02", city="Pune", price=149)
         db.add_all([lead_a, lead_b])
@@ -91,6 +101,17 @@ def main() -> None:
         check("correct password returns a token", status == 200 and bool(token))
         status, raw = call("POST", "/api/auth/login", payload={"email": broke.email, "password": password})
         broke_token = json.loads(raw).get("access_token") if status == 200 else None
+        status, raw = call("GET", "/api/billing/me", token)
+        check("isolated buyer wallet stays at the seeded balance", status == 200 and abs(float(json.loads(raw)["entitlements"]["wallet_balance"]) - 200) < 0.01)
+        status, raw = call("POST", "/api/auth/login", payload={"email": fresh.email, "password": password})
+        fresh_token = json.loads(raw).get("access_token") if status == 200 else None
+        status, raw = call("GET", "/api/billing/me", fresh_token)
+        fresh_wallet = json.loads(raw)["entitlements"]["wallet_balance"] if status == 200 else None
+        check("first partner login grants joining credit once", status == 200 and abs(float(fresh_wallet or 0) - 500) < 0.01)
+        status, raw = call("POST", "/api/auth/login", payload={"email": fresh.email, "password": password})
+        fresh_token = json.loads(raw).get("access_token") if status == 200 else fresh_token
+        status, raw = call("GET", "/api/billing/me", fresh_token)
+        check("second login does not grant joining credit again", status == 200 and abs(float(json.loads(raw)["entitlements"]["wallet_balance"]) - 500) < 0.01)
 
         status, raw = call("GET", "/api/auth/me", token)
         check("session resolves to the signed-in user", status == 200 and json.loads(raw).get("email") == buyer.email)
@@ -123,6 +144,12 @@ def main() -> None:
         check("repeat purchase is not charged again", status == 200 and json.loads(raw).get("message") == "Already purchased")
         status, raw = call("GET", "/api/billing/me", token)
         check("wallet unchanged after repeat", abs(float(json.loads(raw)["entitlements"]["wallet_balance"]) - 51) < 0.01)
+        status, raw = call("GET", "/api/billing/wallet-history", token)
+        history = json.loads(raw).get("items", []) if status == 200 else []
+        check("wallet history records the lead purchase", status == 200 and any(row.get("action") == "lead_purchase" for row in history))
+        status, raw = call("GET", "/api/billing/wallet-history", broke_token)
+        broke_history = json.loads(raw).get("items", []) if status == 200 else []
+        check("another partner cannot see this wallet history", status == 200 and not any(row.get("action") == "lead_purchase" and str(row.get("entity_id")) == str(lead_a.id) for row in broke_history))
         status, _ = call("POST", f"/api/leads/{lead_a.id}/purchase", broke_token)
         check("sold lead cannot be bought by another partner", status in (402, 409))
 

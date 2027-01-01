@@ -1,3 +1,4 @@
+import hashlib
 import secrets
 from datetime import datetime, timedelta, timezone
 from uuid import UUID, uuid4
@@ -20,7 +21,8 @@ from app.services.audit import write_audit
 from app.services.mailer import notify_password_issued, send_email
 from app.services.partners import generate_temp_password, remember_issued_password
 from app.db.session import get_db
-from app.models import AuthSession, User
+from app.models import AuthSession, OtpChallenge, User
+from app.services.leads import normalize_phone
 from app.schemas import LoginIn, LogoutIn, RefreshIn, TokenOut, UserOut, UserUpdateIn
 from app.api.deps import get_current_user
 
@@ -169,6 +171,110 @@ def logout(
 @router.get("/me", response_model=UserOut)
 def me(user: User = Depends(get_current_user)) -> User:
     return user
+
+
+@router.get("/sessions")
+def list_sessions(db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> dict:
+    rows = (
+        db.query(AuthSession)
+        .filter(AuthSession.user_id == user.id)
+        .order_by(AuthSession.created_at.desc())
+        .limit(40)
+        .all()
+    )
+    return {
+        "items": [
+            {
+                "id": str(row.id),
+                "device_label": row.device_label,
+                "client": row.client,
+                "created_at": row.created_at.isoformat() if row.created_at else "",
+                "last_used_at": row.last_used_at.isoformat() if row.last_used_at else "",
+                "revoked": bool(row.revoked_at),
+            }
+            for row in rows
+        ]
+    }
+
+
+@router.post("/sessions/{session_id}/revoke")
+def revoke_session(session_id: UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> dict:
+    row = db.query(AuthSession).filter(AuthSession.id == session_id, AuthSession.user_id == user.id).first()
+    if not row:
+        raise HTTPException(status_code=404, detail="Session not found")
+    row.revoked_at = datetime.now(timezone.utc)
+    db.commit()
+    return {"success": True}
+
+
+class OtpRequestIn(BaseModel):
+    phone: str = Field(min_length=10, max_length=20)
+
+
+class OtpVerifyIn(BaseModel):
+    challenge_id: UUID
+    code: str = Field(min_length=4, max_length=8)
+    device_label: str = "RupeeDial mobile"
+
+
+@router.post("/otp/request")
+def request_otp(body: OtpRequestIn, request: Request, db: Session = Depends(get_db)) -> dict:
+    check_rate_limit(request, limit=6, window_sec=300, scope="otp_request")
+    if settings.app_env == "production" or not settings.mobile_otp_mock:
+        raise HTTPException(status_code=503, detail="Live OTP is not enabled")
+    phone = normalize_phone(body.phone)
+    code = f"{secrets.randbelow(1000000):06d}"
+    challenge = OtpChallenge(
+        id=uuid4(),
+        phone=phone,
+        code_hash=hashlib.sha256(code.encode()).hexdigest(),
+        purpose="login",
+        expires_at=datetime.now(timezone.utc) + timedelta(minutes=10),
+    )
+    db.add(challenge)
+    db.commit()
+    return {
+        "challenge_id": str(challenge.id),
+        "mock": True,
+        "mock_code": code,
+        "sms_sent": False,
+        "note": "Mock OTP only. No SMS was sent.",
+    }
+
+
+@router.post("/otp/verify", response_model=TokenOut)
+def verify_otp(body: OtpVerifyIn, request: Request, db: Session = Depends(get_db)) -> TokenOut:
+    check_rate_limit(request, limit=10, window_sec=300, scope="otp_verify")
+    challenge = db.query(OtpChallenge).filter(OtpChallenge.id == body.challenge_id).first()
+    now = datetime.now(timezone.utc)
+    if not challenge or challenge.consumed_at is not None:
+        raise HTTPException(status_code=400, detail="OTP challenge is invalid")
+    expires = challenge.expires_at if challenge.expires_at.tzinfo else challenge.expires_at.replace(tzinfo=timezone.utc)
+    if expires <= now:
+        raise HTTPException(status_code=400, detail="OTP expired")
+    if hashlib.sha256(body.code.encode()).hexdigest() != challenge.code_hash:
+        raise HTTPException(status_code=400, detail="OTP does not match")
+    user = db.query(User).filter(User.phone == challenge.phone, User.role == "customer", User.is_active.is_(True)).first()
+    if not user:
+        digits = "".join(ch for ch in challenge.phone if ch.isdigit())[-10:]
+        user = (
+            db.query(User)
+            .filter(User.role == "customer", User.is_active.is_(True), User.phone.ilike(f"%{digits}"))
+            .first()
+        )
+    if not user:
+        raise HTTPException(status_code=404, detail="No customer account is linked to this mobile")
+    challenge.consumed_at = now
+    token, refresh, expires_in = _issue_session(db, user, "mobile", body.device_label)
+    return TokenOut(
+        access_token=token,
+        token_type="bearer",
+        role=user.role,
+        full_name=user.full_name,
+        email=user.email,
+        refresh_token=refresh,
+        expires_in=expires_in,
+    )
 
 
 class ChangePasswordIn(BaseModel):

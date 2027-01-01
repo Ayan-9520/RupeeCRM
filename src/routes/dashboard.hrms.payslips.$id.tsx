@@ -1,10 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Loader2, ArrowLeft } from "lucide-react";
-import { getBillingMe, getCrmUser } from "@/lib/python-api";
 import { useBillingEntitlements } from "@/hooks/use-billing-entitlements";
 import { MarketingUpgradeGate } from "@/components/marketing/MarketingUpgradeGate";
-import { loadPayslips, type PayslipRow } from "@/lib/hrms-local";
+import { downloadPayslipPdf, loadPayslips, type PayslipRow } from "@/lib/hrms-api";
 
 export const Route = createFileRoute("/dashboard/hrms/payslips/$id")({
   head: () => ({ meta: [{ title: "Payslip — RupeeOne" }] }),
@@ -23,9 +22,7 @@ function PayslipDetail() {
       return;
     }
     (async () => {
-      const me = await getBillingMe().catch(() => null);
-      const owner = me?.team.find((t) => t.is_owner)?.id || getCrmUser()?.id || "default";
-      const found = loadPayslips(owner).find((p) => p.id === id) || null;
+      const found = (await loadPayslips()).find((p) => p.id === id) || null;
       setRow(found);
       setLoading(false);
     })();
@@ -63,7 +60,7 @@ function PayslipDetail() {
         <ArrowLeft className="size-3.5" /> All payslips
       </Link>
       <div className="rounded-2xl border border-[#d8ecdd] bg-white p-6 print:border-0">
-        <div className="text-xs uppercase tracking-widest text-[#5c4d72]">RupeeDial Partner</div>
+        <div className="text-xs uppercase tracking-widest text-[#5c4d72]">RupeeDial</div>
         <h1 className="font-display text-2xl font-bold text-[#390A5D] mt-1">Payslip</h1>
         <p className="text-sm text-[#5c4d72] mt-1">
           {row.name} · {row.month}
@@ -88,10 +85,14 @@ function PayslipDetail() {
         </dl>
         <button
           type="button"
-          onClick={() => window.print()}
+          onClick={async () => {
+            const blob = await downloadPayslipPdf(row.id);
+            const url = URL.createObjectURL(blob);
+            window.open(url, "_blank");
+          }}
           className="mt-6 w-full rounded-xl border border-[#d8ecdd] py-2 text-sm font-semibold text-[#390A5D] print:hidden"
         >
-          Print / Save PDF
+          Download PDF
         </button>
       </div>
     </div>

@@ -1,10 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
-import { getBillingMe, getCrmUser } from "@/lib/python-api";
+import { getCrmUser } from "@/lib/python-api";
 import { useBillingEntitlements } from "@/hooks/use-billing-entitlements";
 import { MarketingUpgradeGate } from "@/components/marketing/MarketingUpgradeGate";
-import { loadAttendance, loadLeaves, monthKey } from "@/lib/hrms-local";
+import { loadAttendance, loadLeaves, monthKey } from "@/lib/hrms-api";
 
 export const Route = createFileRoute("/dashboard/hrms/me")({
   head: () => ({ meta: [{ title: "My HR — RupeeOne" }] }),
@@ -25,11 +25,8 @@ function MyHrPage() {
     }
     (async () => {
       try {
-        const me = await getBillingMe();
-        const owner = me.team.find((t) => t.is_owner)?.id || user?.id || "default";
-        const self = me.team.find((t) => t.email === user?.email) || me.team.find((t) => t.is_owner);
-        const uid = self?.id || user?.id || "";
-        const att = loadAttendance(owner, month)[uid] || {};
+        const uid = user?.id || "";
+        const att = (await loadAttendance(month))[uid] || {};
         let present = 0;
         let absent = 0;
         let leave = 0;
@@ -38,13 +35,13 @@ function MyHrPage() {
           else if (v === "A") absent += 1;
           else if (v === "L") leave += 1;
         });
-        const myLeaves = loadLeaves(owner).filter((l) => l.user_id === uid).length;
+        const myLeaves = (await loadLeaves()).filter((l) => l.user_id === uid).length;
         setStats({ present, absent, leave, myLeaves });
       } finally {
         setLoading(false);
       }
     })();
-  }, [hrmsSoft, month, user?.email, user?.id]);
+  }, [hrmsSoft, month, user?.id]);
 
   if (entLoading || loading) {
     return (
@@ -64,7 +61,7 @@ function MyHrPage() {
         <h2 className="font-display text-lg font-bold text-[#390A5D]">
           {user?.full_name || "My HR"}
         </h2>
-        <p className="text-xs text-[#5c4d72]">This month ({month}) from team attendance.</p>
+        <p className="text-xs text-[#5c4d72]">This month ({month}) from CRM attendance.</p>
       </div>
       <div className="grid grid-cols-3 gap-3">
         {[

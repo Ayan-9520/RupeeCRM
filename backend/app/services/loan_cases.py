@@ -832,12 +832,22 @@ def update_case(db: Session, user: User, case_id: UUID, payload: dict) -> dict:
         "loyalty_amount", "invoice_amount", "collected_amount", "counted", "stage", "flag", "payout_status",
     )
     before_shares = _clean_stakeholders(row.stakeholders)
-    before = {key: getattr(row, key) for key in watched}
+    def _audit_value(value):
+        if isinstance(value, bool) or value is None:
+            return value
+        if isinstance(value, (int, float)):
+            return value
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            return value
+
+    before = {key: _audit_value(getattr(row, key)) for key in watched}
     _apply(row, payload)
     changes = {}
     for key in watched:
         old = before[key]
-        new = getattr(row, key)
+        new = _audit_value(getattr(row, key))
         if old != new:
             changes[key] = {"old": old, "new": new}
     if changes:

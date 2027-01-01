@@ -122,6 +122,8 @@ def main() -> None:
 
         check("open lead still has no case file", files_for(open_.id) == 0)
         status, _ = call("PATCH", f"/api/my-leads/{open_.id}", dsa_token, {"pipeline_stage": "disbursed"})
+        check("partner cannot record disbursement", status == 400)
+        status, _ = call("PATCH", f"/api/my-leads/{open_.id}", admin_token, {"pipeline_stage": "disbursed"})
         db.expire_all()
         auto = db.query(LoanCase).filter(LoanCase.lead_purchase_id == open_.id).first()
         check("moving a lead to Disbursed creates its case file at once", status == 200 and auto is not None)
@@ -155,10 +157,12 @@ def main() -> None:
             return status == 200 and deal in {row["deal_no"] for row in json.loads(raw).get("items", [])}
 
         status, _ = call("PATCH", f"/api/my-leads/{done.id}", dsa_token, {"pipeline_stage": "rejected"})
+        check("partner cannot reject a disbursed file", status == 400)
+        status, _ = call("PATCH", f"/api/my-leads/{done.id}", admin_token, {"pipeline_stage": "rejected"})
         check("rejecting the lead cancels its case file", status == 200 and flag_of(deal_done) == "cancelled")
         check("rejected file shows under Cancelled", in_chip("cancelled", deal_done))
         check("rejected file leaves Disbursed and Not Counted", not in_chip("disbursed", deal_done) and not in_chip("not_counted", deal_done))
-        status, _ = call("PATCH", f"/api/my-leads/{done.id}", dsa_token, {"pipeline_stage": "disbursed"})
+        status, _ = call("PATCH", f"/api/my-leads/{done.id}", admin_token, {"pipeline_stage": "disbursed"})
         check("moving the lead back to Disbursed lifts the cancel", status == 200 and flag_of(deal_done) == "")
         check("reopened file is back under Disbursed", in_chip("disbursed", deal_done) and not in_chip("cancelled", deal_done))
         check("reopening adds no duplicate and keeps the number", files_for(done.id) == 1 and deal_of(done.id) == deal_done)

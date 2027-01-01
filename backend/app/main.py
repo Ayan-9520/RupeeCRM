@@ -15,6 +15,10 @@ from app.api import (
     commission,
     contests,
     customer,
+    employee_desk,
+    hrms,
+    mobile_customer,
+    providers,
     customer_activity,
     customer_documents,
     customer_finance,
@@ -111,6 +115,10 @@ app.include_router(partner_desk.router)
 app.include_router(contests.router)
 app.include_router(marketing_desk.router)
 app.include_router(support.router)
+app.include_router(hrms.router)
+app.include_router(employee_desk.router)
+app.include_router(mobile_customer.router)
+app.include_router(providers.router)
 
 
 @app.get("/health")

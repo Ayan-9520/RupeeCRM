@@ -7,6 +7,7 @@ from datetime import date, datetime, timezone
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -16,6 +17,7 @@ from app.entitlements import has_module
 from app.models import InvoiceApproval, Lead, LeadPurchase, LoanCase, PayoutRequest, User
 from app.plans import PAYOUT_MIN
 from app.services.audit import write_audit
+from app.services.pdf_docs import build_pdf
 from app.services.commission import get_percent, rate_fraction
 from app.services.invoice_flow import (
     STAGE_LABELS,
@@ -749,25 +751,64 @@ def admin_action(
     return _to_out(row, u)
 
 
-@router.get("/requests/{request_id}/statement")
-def payout_statement(
-    request_id: UUID,
-    db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
-) -> dict:
+def _statement_payload(db: Session, user: User, request_id: UUID) -> dict:
     row = db.query(PayoutRequest).filter(PayoutRequest.id == request_id).first()
     if not row or (row.user_id != user.id and user.role not in ADMIN_ROLES):
         raise HTTPException(status_code=404, detail="Statement not found")
+    owner = db.query(User).filter(User.id == row.user_id).first() or user
     return {
         "id": str(row.id),
         "amount": float(row.amount or 0),
         "status": row.status,
         "created_at": row.created_at.isoformat() if row.created_at else "",
         "payment_enabled": False,
+        "invoice_no": f"RD-INV-{str(row.id)[:8].upper()}",
         "note": "This is a CRM statement. Live bank payment is disabled in development.",
         "lines": [
-            f"Partner: {user.full_name}",
+            f"Partner: {owner.full_name}",
+            f"DSA: {owner.dsa_id or '-'}",
+            f"Invoice: RD-INV-{str(row.id)[:8].upper()}",
             f"Amount: {float(row.amount or 0):.2f}",
             f"Status: {row.status}",
+            "Live payment: disabled",
         ],
     }
+
+
+@router.get("/requests/{request_id}/statement")
+def payout_statement(
+    request_id: UUID,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    return _statement_payload(db, user, request_id)
+
+
+@router.get("/requests/{request_id}/statement.pdf")
+def payout_statement_pdf(
+    request_id: UUID,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> Response:
+    payload = _statement_payload(db, user, request_id)
+    pdf = build_pdf("RupeeDial payout statement", payload["lines"] + [payload["note"]])
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="rupeedial-statement-{payload["invoice_no"]}.pdf"'},
+    )
+
+
+@router.get("/requests/{request_id}/invoice.pdf")
+def payout_invoice_pdf(
+    request_id: UUID,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> Response:
+    payload = _statement_payload(db, user, request_id)
+    pdf = build_pdf("RupeeDial partner invoice", payload["lines"] + ["This invoice does not trigger a live payment."])
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="rupeedial-invoice-{payload["invoice_no"]}.pdf"'},
+    )

@@ -87,6 +87,7 @@ import { Route as DashboardAdminMarketingMediaRouteImport } from './routes/dashb
 import { Route as DashboardAdminMarketingRouteImport } from './routes/dashboard.admin.marketing'
 import { Route as DashboardAdminLeadsRouteImport } from './routes/dashboard.admin.leads'
 import { Route as DashboardAdminControlRouteImport } from './routes/dashboard.admin.control'
+import { Route as DashboardAdminContestsRouteImport } from './routes/dashboard.admin.contests'
 import { Route as DashboardAdminCommissionsRouteImport } from './routes/dashboard.admin.commissions'
 import { Route as DashboardAdminCallQueueRouteImport } from './routes/dashboard.admin.call-queue'
 import { Route as DashboardAdminBillingRouteImport } from './routes/dashboard.admin.billing'
@@ -491,6 +492,11 @@ const DashboardAdminControlRoute = DashboardAdminControlRouteImport.update({
   path: '/admin/control',
   getParentRoute: () => DashboardRoute,
 } as any)
+const DashboardAdminContestsRoute = DashboardAdminContestsRouteImport.update({
+  id: '/admin/contests',
+  path: '/admin/contests',
+  getParentRoute: () => DashboardRoute,
+} as any)
 const DashboardAdminCommissionsRoute =
   DashboardAdminCommissionsRouteImport.update({
     id: '/admin/commissions',
@@ -581,6 +587,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/admin/billing': typeof DashboardAdminBillingRoute
   '/dashboard/admin/call-queue': typeof DashboardAdminCallQueueRoute
   '/dashboard/admin/commissions': typeof DashboardAdminCommissionsRoute
+  '/dashboard/admin/contests': typeof DashboardAdminContestsRoute
   '/dashboard/admin/control': typeof DashboardAdminControlRoute
   '/dashboard/admin/leads': typeof DashboardAdminLeadsRoute
   '/dashboard/admin/marketing': typeof DashboardAdminMarketingRoute
@@ -664,6 +671,7 @@ export interface FileRoutesByTo {
   '/dashboard/admin/billing': typeof DashboardAdminBillingRoute
   '/dashboard/admin/call-queue': typeof DashboardAdminCallQueueRoute
   '/dashboard/admin/commissions': typeof DashboardAdminCommissionsRoute
+  '/dashboard/admin/contests': typeof DashboardAdminContestsRoute
   '/dashboard/admin/control': typeof DashboardAdminControlRoute
   '/dashboard/admin/leads': typeof DashboardAdminLeadsRoute
   '/dashboard/admin/marketing': typeof DashboardAdminMarketingRoute
@@ -752,6 +760,7 @@ export interface FileRoutesById {
   '/dashboard/admin/billing': typeof DashboardAdminBillingRoute
   '/dashboard/admin/call-queue': typeof DashboardAdminCallQueueRoute
   '/dashboard/admin/commissions': typeof DashboardAdminCommissionsRoute
+  '/dashboard/admin/contests': typeof DashboardAdminContestsRoute
   '/dashboard/admin/control': typeof DashboardAdminControlRoute
   '/dashboard/admin/leads': typeof DashboardAdminLeadsRoute
   '/dashboard/admin/marketing': typeof DashboardAdminMarketingRoute
@@ -841,6 +850,7 @@ export interface FileRouteTypes {
     | '/dashboard/admin/billing'
     | '/dashboard/admin/call-queue'
     | '/dashboard/admin/commissions'
+    | '/dashboard/admin/contests'
     | '/dashboard/admin/control'
     | '/dashboard/admin/leads'
     | '/dashboard/admin/marketing'
@@ -924,6 +934,7 @@ export interface FileRouteTypes {
     | '/dashboard/admin/billing'
     | '/dashboard/admin/call-queue'
     | '/dashboard/admin/commissions'
+    | '/dashboard/admin/contests'
     | '/dashboard/admin/control'
     | '/dashboard/admin/leads'
     | '/dashboard/admin/marketing'
@@ -1011,6 +1022,7 @@ export interface FileRouteTypes {
     | '/dashboard/admin/billing'
     | '/dashboard/admin/call-queue'
     | '/dashboard/admin/commissions'
+    | '/dashboard/admin/contests'
     | '/dashboard/admin/control'
     | '/dashboard/admin/leads'
     | '/dashboard/admin/marketing'
@@ -1610,6 +1622,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardAdminControlRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/dashboard/admin/contests': {
+      id: '/dashboard/admin/contests'
+      path: '/admin/contests'
+      fullPath: '/dashboard/admin/contests'
+      preLoaderRoute: typeof DashboardAdminContestsRouteImport
+      parentRoute: typeof DashboardRoute
+    }
     '/dashboard/admin/commissions': {
       id: '/dashboard/admin/commissions'
       path: '/admin/commissions'
@@ -1790,6 +1809,7 @@ interface DashboardRouteChildren {
   DashboardAdminBillingRoute: typeof DashboardAdminBillingRoute
   DashboardAdminCallQueueRoute: typeof DashboardAdminCallQueueRoute
   DashboardAdminCommissionsRoute: typeof DashboardAdminCommissionsRoute
+  DashboardAdminContestsRoute: typeof DashboardAdminContestsRoute
   DashboardAdminControlRoute: typeof DashboardAdminControlRoute
   DashboardAdminLeadsRoute: typeof DashboardAdminLeadsRoute
   DashboardAdminMarketingRoute: typeof DashboardAdminMarketingRoute
@@ -1847,6 +1867,7 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardAdminBillingRoute: DashboardAdminBillingRoute,
   DashboardAdminCallQueueRoute: DashboardAdminCallQueueRoute,
   DashboardAdminCommissionsRoute: DashboardAdminCommissionsRoute,
+  DashboardAdminContestsRoute: DashboardAdminContestsRoute,
   DashboardAdminControlRoute: DashboardAdminControlRoute,
   DashboardAdminLeadsRoute: DashboardAdminLeadsRoute,
   DashboardAdminMarketingRoute: DashboardAdminMarketingRoute,

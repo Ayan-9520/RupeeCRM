@@ -2,10 +2,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { getBillingMe, getCrmUser } from "@/lib/python-api";
 import { useBillingEntitlements } from "@/hooks/use-billing-entitlements";
 import { MarketingUpgradeGate } from "@/components/marketing/MarketingUpgradeGate";
-import { loadLeaves, saveLeaves, type LeaveRow } from "@/lib/hrms-local";
+import { createLeave, listHrmsStaff, loadLeaves, reviewLeave, type LeaveRow } from "@/lib/hrms-api";
 
 export const Route = createFileRoute("/dashboard/hrms/leaves")({
   head: () => ({ meta: [{ title: "Leaves — RupeeOne" }] }),
@@ -14,7 +13,6 @@ export const Route = createFileRoute("/dashboard/hrms/leaves")({
 
 function LeavesPage() {
   const { hrmsSoft, loading: entLoading } = useBillingEntitlements();
-  const [scope, setScope] = useState("default");
   const [members, setMembers] = useState<{ id: string; full_name: string }[]>([]);
   const [rows, setRows] = useState<LeaveRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -27,12 +25,10 @@ function LeavesPage() {
     }
     (async () => {
       try {
-        const me = await getBillingMe();
-        const owner = me.team.find((t) => t.is_owner)?.id || getCrmUser()?.id || "default";
-        setScope(owner);
-        setMembers(me.team.filter((t) => t.is_active).map((t) => ({ id: t.id, full_name: t.full_name })));
-        setRows(loadLeaves(owner));
-        if (me.team[0]) setForm((f) => ({ ...f, user_id: me.team[0].id }));
+        const staff = await listHrmsStaff();
+        setMembers(staff.map((t) => ({ id: t.id, full_name: t.full_name })));
+        setRows(await loadLeaves());
+        if (staff[0]) setForm((f) => ({ ...f, user_id: staff[0].id }));
       } catch (e) {
         toast.error(e instanceof Error ? e.message : "Load failed");
       } finally {
@@ -41,36 +37,29 @@ function LeavesPage() {
     })();
   }, [hrmsSoft]);
 
-  const add = (e: React.FormEvent) => {
+  const add = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.user_id || !form.from || !form.to) {
       toast.error("Pick member and dates");
       return;
     }
-    const name = members.find((m) => m.id === form.user_id)?.full_name || "Member";
-    const next: LeaveRow[] = [
-      {
-        id: crypto.randomUUID(),
-        user_id: form.user_id,
-        name,
-        from: form.from,
-        to: form.to,
-        reason: form.reason,
-        status: "pending",
-        created_at: new Date().toISOString(),
-      },
-      ...rows,
-    ];
-    setRows(next);
-    saveLeaves(scope, next);
-    toast.success("Leave logged");
-    setForm((f) => ({ ...f, from: "", to: "", reason: "" }));
+    try {
+      await createLeave({ user_id: form.user_id, start_on: form.from, end_on: form.to, reason: form.reason });
+      setRows(await loadLeaves());
+      toast.success("Leave logged");
+      setForm((f) => ({ ...f, from: "", to: "", reason: "" }));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not save leave");
+    }
   };
 
-  const setStatus = (id: string, status: LeaveRow["status"]) => {
-    const next = rows.map((r) => (r.id === id ? { ...r, status } : r));
-    setRows(next);
-    saveLeaves(scope, next);
+  const setStatus = async (id: string, status: "approved" | "rejected") => {
+    try {
+      await reviewLeave(id, status);
+      setRows(await loadLeaves());
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not review leave");
+    }
   };
 
   if (entLoading || loading) {
@@ -89,7 +78,7 @@ function LeavesPage() {
     <div className="space-y-6 max-w-3xl">
       <div>
         <h2 className="font-display text-lg font-bold text-[#390A5D]">Leave log</h2>
-        <p className="text-xs text-[#5c4d72]">Simple register — approvals are manual (soft HRMS).</p>
+        <p className="text-xs text-[#5c4d72]">Leave records are stored in the CRM database. HR or admin can approve.</p>
       </div>
 
       <form onSubmit={add} className="rounded-2xl border border-[#d8ecdd] bg-white p-4 grid sm:grid-cols-2 gap-3">
