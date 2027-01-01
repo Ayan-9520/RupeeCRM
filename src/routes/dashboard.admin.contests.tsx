@@ -1,8 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Loader2, Trophy } from "lucide-react";
+import { Award, Loader2, Target, Trophy, Users, Wallet } from "lucide-react";
 import { request, requestBlob } from "@/lib/python-api";
+import { ContestHeroCard, prettyContestDates } from "@/components/dashboard/ContestDashboardBanner";
 
 export const Route = createFileRoute("/dashboard/admin/contests")({
   head: () => ({ meta: [{ title: "Contests & Rewards — RupeeDial" }] }),
@@ -90,9 +91,9 @@ function ContestCentrePage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold text-[#390A5D] flex items-center gap-2">
-            <Trophy className="size-6 text-[#10672B]" /> Contests & Rewards
+            <Trophy className="size-6 text-[#10672B]" /> Contest & Rewards Centre
           </h1>
-          <p className="text-sm text-[#5c4d72]">Configurable contest engine. Draft campaigns stay unpublished until authorized business approval.</p>
+          <p className="text-sm text-[#5c4d72]">Drive business, engage partners, and reward top performers.</p>
         </div>
         <div className="flex gap-2">
           <button
@@ -128,16 +129,28 @@ function ContestCentrePage() {
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-4">
+      {overview.contests[0] ? (
+        <ContestHeroCard
+          dates={prettyContestDates(
+            overview.contests.find((row) => row.title.includes("Secured"))?.start_on || "2027-01-01",
+            overview.contests.find((row) => row.title.includes("Secured"))?.end_on || "2027-03-31",
+          )}
+        />
+      ) : null}
+
+      <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {[
-          ["Budget", inr(overview.budget_amount)],
-          ["Liability", inr(overview.liability)],
-          ["Remaining", inr(overview.remaining_budget)],
-          ["Pending winners", String(overview.pending_winners)],
-        ].map(([label, value]) => (
-          <div key={label} className="rounded-2xl border border-[#d8ecdd] bg-white p-4">
-            <div className="text-xs font-semibold uppercase tracking-wide text-[#5c4d72]">{label}</div>
-            <div className="mt-1 text-xl font-bold text-[#10672B]">{value}</div>
+          [Users, "Qualified DSAs", String(overview.contests.reduce((sum, row) => sum + Number(row.qualified || 0), 0))],
+          [Award, "Pending PDD", String(overview.contests.reduce((sum, row) => sum + Number(row.pending_pdd || 0), 0))],
+          [Target, "Target Qualifiers", String(overview.contests.find((row) => row.title.includes("Secured"))?.qualifier_target || 50)],
+          [Wallet, "Contest Budget", inr(overview.budget_amount)],
+          [Trophy, "Estimated Liability", inr(overview.liability)],
+          [Award, "Pending winners", String(overview.pending_winners)],
+        ].map(([Icon, label, value]) => (
+          <div key={String(label)} className="rounded-2xl border border-[#d8ecdd] bg-white p-4 shadow-[0_8px_18px_rgba(16,103,43,0.05)]">
+            <Icon className="size-5 text-[#10672B]" />
+            <div className="mt-2 text-xs font-semibold uppercase tracking-wide text-[#5c4d72]">{String(label)}</div>
+            <div className="mt-1 text-xl font-bold text-[#10672B]">{String(value)}</div>
           </div>
         ))}
       </div>
@@ -157,7 +170,7 @@ function ContestCentrePage() {
 
       {tab === "overview" ? (
         <div className="grid gap-4 lg:grid-cols-2">
-          {overview.contests.map((contest) => (
+          {overview.contests.filter((contest) => contest.start_on && contest.end_on).map((contest) => (
             <div key={contest.id} className="rounded-2xl border border-[#d8ecdd] bg-white p-5 space-y-3">
               <div className="flex items-start justify-between gap-3">
                 <div>
@@ -183,7 +196,7 @@ function ContestCentrePage() {
                   </div>
                 ))}
               </div>
-              <p className="text-xs text-[#5c4d72]">Liability {inr(contest.liability)} of budget {inr(contest.budget_amount)}. Rules remain draft until published.</p>
+              <p className="text-xs text-[#5c4d72]">Liability {inr(contest.liability)} of budget {inr(contest.budget_amount)}. Status {contest.status}.</p>
             </div>
           ))}
         </div>
@@ -191,7 +204,7 @@ function ContestCentrePage() {
 
       {tab === "configure" ? (
         <div className="space-y-4">
-          <p className="text-sm text-[#5c4d72]">Dates, products, slabs and reward costs stay editable. Both launch contests remain draft until authorized business approval.</p>
+          <p className="text-sm text-[#5c4d72]">Dates, products, slabs and reward costs stay editable. Saving this form keeps the contest in draft until it is published again.</p>
           {overview.contests.map((contest) => (
             <form
               key={contest.id}

@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { ArrowRight, Store } from "lucide-react";
+import { ContestDashboardBanner } from "@/components/dashboard/ContestDashboardBanner";
 import { DeskGuide } from "@/components/dashboard/DeskGuide";
 import { ProductivityChart } from "@/components/dashboard/ProductivityChart";
 import { RecallList } from "@/components/dashboard/RecallList";
@@ -111,6 +112,7 @@ export function ConnectorCockpit({ firstName }: { firstName: string }) {
 
   return (
     <div className="mx-auto max-w-6xl space-y-3">
+      <ContestDashboardBanner />
       <section className="overflow-hidden rounded-2xl bg-gradient-to-r from-[#0D4F20] to-[#10662A] text-white shadow-[0_10px_24px_rgba(13,79,32,0.16)]">
         <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div>

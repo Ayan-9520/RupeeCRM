@@ -226,7 +226,7 @@ function DashboardHome() {
     return <AdminCockpit firstName={firstName} />;
   }
 
-  if (role === "dsa") {
+  if (role === "dsa" || role === "affiliate") {
     return <ConnectorCockpit firstName={firstName} />;
   }
 

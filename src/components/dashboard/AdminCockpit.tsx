@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { ArrowRight, BadgeCheck, CreditCard, Globe, IndianRupee, Loader2, Users } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { ContestDashboardBanner } from "@/components/dashboard/ContestDashboardBanner";
 import {
   getAdminOverview,
   getAdminSubscriptions,
@@ -107,6 +108,7 @@ export function AdminCockpit({ firstName }: { firstName: string }) {
 
   return (
     <div className="mx-auto max-w-6xl space-y-4">
+      <ContestDashboardBanner />
       <section className="rounded-2xl bg-[#0D4F20] px-5 py-4 text-white shadow-[0_12px_28px_rgba(13,79,32,0.16)]">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>

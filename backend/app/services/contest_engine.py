@@ -116,10 +116,10 @@ def ensure_defaults(db: Session) -> list[PartnerContest]:
                 pdd_stage="collected",
                 budget_amount=spec["budget_amount"],
                 terms=(
-                    "Draft contest. Qualification uses disbursed business in the contest window. "
+                    "Qualification uses disbursed business in the contest window. "
                     "PDD must be cleared by 15 April 2027. Winner announcement 30 April 2027. "
-                    "Travel May–June 2027. Target 50 qualifiers, subject to final approval. "
-                    "Slabs and reward costs stay unpublished until authorized business approval."
+                    "Travel May–June 2027. Target 50 qualifiers. "
+                    "Reward slabs follow the published contest configuration."
                 ),
                 rules={
                     "metric": "disbursement_amount",
