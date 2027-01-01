@@ -413,6 +413,22 @@ def my_leads(
     return PurchaseListOut(items=items, total=len(items), stages=DEFAULT_PIPELINE_STAGES)
 
 
+@router.get("/my-leads/{purchase_id}", response_model=PurchaseOut)
+def read_my_lead(
+    purchase_id: UUID,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> PurchaseOut:
+    p = db.query(LeadPurchase).filter(LeadPurchase.id == purchase_id).first()
+    if not p:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Purchase not found")
+    owner = p.buyer_user_id == user.id
+    caller = user.role == "caller" and caller_may_see(db, user, p)
+    if not owner and not caller and user.role not in ADMIN_ROLES:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Purchase not found")
+    return _purchase_out(db, p)
+
+
 @router.patch("/my-leads/{purchase_id}", response_model=PurchaseOut)
 def patch_my_lead(
     purchase_id: UUID,

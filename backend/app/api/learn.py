@@ -51,6 +51,36 @@ def _existing(db: Session, user: User, slug: str) -> Certificate | None:
     return db.query(Certificate).filter(Certificate.user_id == user.id, Certificate.course_slug == slug).first()
 
 
+COURSE_COPY = {
+    "lap-specialist": "Loan Against Property training. Property ownership, title, and repayment capacity stay with the lender process.",
+    "used-car-loan-guide": "Used Car Loan training. RC, vehicle age, and income papers stay with the lender rules.",
+    "auto-loan-pro": "Auto loan training covering new and used vehicles.",
+}
+
+
+@router.get("/courses")
+def list_courses(db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> dict:
+    earned = {
+        row.course_slug: row
+        for row in db.query(Certificate).filter(Certificate.user_id == user.id).all()
+    }
+    items = []
+    for slug, quiz in QUIZZES.items():
+        cert = earned.get(slug)
+        items.append(
+            {
+                "slug": slug,
+                "title": quiz["title"],
+                "badge": quiz["badge"],
+                "points": quiz["points"],
+                "summary": COURSE_COPY.get(slug, f"{quiz['title']} product training."),
+                "completed": bool(cert),
+                "score_percent": cert.score_percent if cert else 0,
+            }
+        )
+    return {"items": items, "pass_percent": PASS_PERCENT}
+
+
 @router.get("/quizzes/{slug}")
 def get_quiz_questions(slug: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> dict:
     quiz = get_quiz(slug)

@@ -13,6 +13,7 @@ from app.api import (
     careers,
     business,
     commission,
+    contests,
     customer,
     customer_activity,
     customer_documents,
@@ -26,6 +27,8 @@ from app.api import (
     learn,
     loan_cases,
     los_books,
+    marketing_desk,
+    partner_desk,
     partner_profile,
     network,
     partners,
@@ -33,6 +36,7 @@ from app.api import (
     pipeline,
     payout_grids,
     payouts,
+    support,
     public_careers,
     public_community,
     public_directory,
@@ -103,6 +107,10 @@ app.include_router(los_books.router)
 app.include_router(admin_overview.router)
 app.include_router(leaderboard.router)
 app.include_router(automation_rules.router)
+app.include_router(partner_desk.router)
+app.include_router(contests.router)
+app.include_router(marketing_desk.router)
+app.include_router(support.router)
 
 
 @app.get("/health")

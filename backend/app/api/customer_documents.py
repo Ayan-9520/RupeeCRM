@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from app.api.customer_workspace import _require_purchase
 from app.api.deps import get_current_user
 from app.db.session import get_db
-from app.models import CustomerDocument, CustomerDocumentEvent, CustomerProfile, User
+from app.models import CustomerDocument, CustomerDocumentEvent, CustomerProfile, Lead, LeadPurchase, User
 from app.services.document_files import delete_key, read_bytes, safe_filename, save_bytes, sniff_mime
 
 router = APIRouter(prefix="/api", tags=["customer-documents"])
@@ -113,8 +113,23 @@ def _event(db: Session, row: CustomerDocument, user: User, action: str, note: st
 
 def _profile(db: Session, purchase_id: UUID) -> CustomerProfile:
     profile = db.query(CustomerProfile).filter(CustomerProfile.lead_purchase_id == purchase_id).first()
-    if not profile:
+    if profile:
+        return profile
+    purchase = db.query(LeadPurchase).filter(LeadPurchase.id == purchase_id).first()
+    if not purchase:
         raise HTTPException(status_code=404, detail="Open the customer workspace before uploading documents")
+    lead = db.query(Lead).filter(Lead.id == purchase.lead_id).first()
+    profile = CustomerProfile(
+        lead_purchase_id=purchase.id,
+        lead_id=purchase.lead_id,
+        dsa_id=purchase.buyer_user_id,
+        full_name=lead.applicant_name if lead else None,
+        mobile=(lead.full_phone[-10:] if lead and lead.full_phone else None),
+        email=lead.email if lead else None,
+        city=lead.city if lead else None,
+    )
+    db.add(profile)
+    db.flush()
     return profile
 
 

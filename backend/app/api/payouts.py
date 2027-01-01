@@ -747,3 +747,27 @@ def admin_action(
     db.refresh(row)
     u = db.query(User).filter(User.id == row.user_id).first()
     return _to_out(row, u)
+
+
+@router.get("/requests/{request_id}/statement")
+def payout_statement(
+    request_id: UUID,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    row = db.query(PayoutRequest).filter(PayoutRequest.id == request_id).first()
+    if not row or (row.user_id != user.id and user.role not in ADMIN_ROLES):
+        raise HTTPException(status_code=404, detail="Statement not found")
+    return {
+        "id": str(row.id),
+        "amount": float(row.amount or 0),
+        "status": row.status,
+        "created_at": row.created_at.isoformat() if row.created_at else "",
+        "payment_enabled": False,
+        "note": "This is a CRM statement. Live bank payment is disabled in development.",
+        "lines": [
+            f"Partner: {user.full_name}",
+            f"Amount: {float(row.amount or 0):.2f}",
+            f"Status: {row.status}",
+        ],
+    }

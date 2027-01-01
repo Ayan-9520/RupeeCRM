@@ -23,6 +23,7 @@ from app.models import (
     CustomerDisbursal,
     CustomerSanctionDisbursal,
     CustomerTask,
+    Lead,
     LeadPurchase,
     User,
 )
@@ -159,8 +160,20 @@ def _mobile(value: str | None) -> str | None:
 
 def _profile(db: Session, purchase: LeadPurchase) -> CustomerProfile:
     profile = db.query(CustomerProfile).filter(CustomerProfile.lead_purchase_id == purchase.id).first()
-    if not profile:
-        raise HTTPException(status_code=404, detail="Open the customer workspace before saving this record")
+    if profile:
+        return profile
+    lead = db.query(Lead).filter(Lead.id == purchase.lead_id).first()
+    profile = CustomerProfile(
+        lead_purchase_id=purchase.id,
+        lead_id=purchase.lead_id,
+        dsa_id=purchase.buyer_user_id,
+        full_name=lead.applicant_name if lead else None,
+        mobile=(lead.full_phone[-10:] if lead and lead.full_phone else None),
+        email=lead.email if lead else None,
+        city=lead.city if lead else None,
+    )
+    db.add(profile)
+    db.flush()
     return profile
 
 

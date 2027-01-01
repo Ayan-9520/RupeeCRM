@@ -303,6 +303,14 @@ def import_disbursed_leads(db: Session = Depends(get_db), user: User = Depends(r
     return service.import_disbursed(db, user)
 
 
+@router.get("/{case_id}")
+def read_case(case_id: UUID, db: Session = Depends(get_db), user: User = Depends(require_reader)) -> dict:
+    row = service._visible(db, user).filter_by(id=case_id).first()
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Case file not found")
+    return service.serialize(row)
+
+
 @router.get("/{case_id}/timeline")
 def read_timeline(case_id: UUID, db: Session = Depends(get_db), user: User = Depends(require_reader)) -> dict:
     try:

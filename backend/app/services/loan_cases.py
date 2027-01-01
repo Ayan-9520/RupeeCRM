@@ -257,6 +257,7 @@ def serialize(row: LoanCase, invoices: dict[str, dict] | None = None) -> dict:
         note = row.payout_note or "Connector invoice rejected"
     return {
         "id": str(row.id),
+        "lead_purchase_id": str(row.lead_purchase_id) if row.lead_purchase_id else "",
         "deal_no": row.deal_no,
         "case_no": row.case_no,
         "stage": row.stage,

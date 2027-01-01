@@ -60,6 +60,16 @@ QUIZZES: dict[str, dict] = {
         ("A DSA should not:", ["Collect KYC", "Promise a rate or same-day sanction", "Note new or used", "Fix a callback"], 1, "Rate and sanction stay with the lender."),
         ("The right next step after a complete auto enquiry is:", ["Tell the customer the loan is sanctioned", "Pass the file to the partner for documents", "Ask for a success fee", "Delete the lead"], 1, "Documents and lender login come after a clean requirement."),
     ]),
+    "used-car-loan-guide": _quiz("Used Car Loan Guide", "Used Car Certified", 220, [
+        ("A used car loan file should first confirm:", ["Favourite colour", "RC availability, vehicle age, and the city", "School marks", "A credit card PIN"], 1, "Used-vehicle funding depends on the vehicle record and lender age rules."),
+        ("The lender usually checks on a used vehicle:", ["Only the stereo", "RC, insurance, and income papers", "A holiday photo", "The DSA badge"], 1, "The vehicle record and repayment papers both matter."),
+        ("You should not promise:", ["A document list", "A rate, LTV, or same-day sanction", "A callback", "That RC will be reviewed"], 1, "Rate and sanction stay with the lender."),
+        ("If RC is not in the customer's name, you should:", ["Ignore it", "Stop and tell the partner", "Change the RC yourself", "Skip KYC"], 1, "Ownership mismatch is a file risk."),
+        ("Income proof is required because:", ["The car is enough", "Repayment still depends on income", "KYC is optional", "The dealer pays the EMI"], 1, "Security does not replace repayment capacity."),
+        ("Hypothecation means:", ["The car is gifted", "The lender charge stays on the vehicle until closure", "Insurance is cancelled", "RC is destroyed"], 1, "The RC carries the lender charge during the loan."),
+        ("If the customer has not chosen a vehicle, you should:", ["Invent an RC", "Record the requirement and wait", "Promise disbursal today", "Skip the city"], 1, "A made-up vehicle creates a false file."),
+        ("The right next step after a complete used-car enquiry is:", ["Say the loan is sanctioned", "Pass the file to the partner for documents", "Ask for a success fee", "Delete the lead"], 1, "Documents and lender login come after a clean requirement."),
+    ]),
     "education-loan-guide": _quiz("Education Loan Guide", "Education Certified", 240, [
         ("An education loan enquiry should first capture:", ["The student's favourite sport", "Course, institute, country, and city", "Only the parent's car", "A property title"], 1, "The course and place of study define the file."),
         ("A parent or guardian often joins because:", ["The form looks empty", "The student may not yet have income, so a co-applicant supports the file", "KYC is banned for students", "The lender requires a vehicle"], 1, "Many student files rely on a co-applicant. The lender decides."),

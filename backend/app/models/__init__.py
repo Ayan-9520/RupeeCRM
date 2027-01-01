@@ -1791,4 +1791,76 @@ class RudraIntegration(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 
+class PartnerContest(Base):
+    """Admin-configured partner contest. Slabs stay empty until admin publishes them."""
+
+    __tablename__ = "partner_contests"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    slug: Mapped[str] = mapped_column(String(80), unique=True, nullable=False, index=True)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="draft", index=True)
+    start_on: Mapped[str] = mapped_column(String(10), nullable=False, default="")
+    end_on: Mapped[str] = mapped_column(String(10), nullable=False, default="")
+    products: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    terms: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    created_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class ContestSlab(Base):
+    __tablename__ = "contest_slabs"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    contest_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, index=True)
+    label: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    metric: Mapped[str] = mapped_column(String(40), nullable=False, default="disbursement_amount")
+    target_value: Mapped[float] = mapped_column(Numeric(14, 2), nullable=False, default=0)
+    reward_title: Mapped[str] = mapped_column(String(160), nullable=False, default="")
+    reward_destination: Mapped[str] = mapped_column(String(160), nullable=False, default="")
+    voucher_code: Mapped[str] = mapped_column(String(80), nullable=False, default="")
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+class MarketingAsset(Base):
+    """CRM-managed partner marketing resource. The app never sends or publishes it."""
+
+    __tablename__ = "marketing_assets"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    kind: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    product: Mapped[str] = mapped_column(String(80), nullable=False, default="")
+    body: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    file_url: Mapped[str] = mapped_column(String(500), nullable=False, default="")
+    approved: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, index=True)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class SupportTicket(Base):
+    __tablename__ = "support_tickets"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, index=True)
+    subject: Mapped[str] = mapped_column(String(200), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="open", index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class NotificationPreference(Base):
+    __tablename__ = "notification_preferences"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    leads: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    cases: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    payouts: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    contests: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    marketing: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
 
