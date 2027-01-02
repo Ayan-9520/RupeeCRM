@@ -125,6 +125,86 @@ def _public_payload(db: Session, contest: PartnerContest) -> dict:
     }
 
 
+def _showcase_payload(db: Session, contest: PartnerContest) -> dict:
+    slabs = []
+    hall = []
+    for slab in slabs_for(db, contest.id):
+        item = {
+            "label": slab.label,
+            "target_value": float(slab.target_value or 0),
+            "reward_title": slab.reward_title,
+            "reward_destination": slab.reward_destination,
+            "travellers": int(slab.travellers or 0),
+            "reward_kind": slab.reward_kind or "travel",
+            "min_value": float(slab.min_value or 0),
+            "max_value": float(slab.max_value or 0),
+            "voucher_amount": float(slab.voucher_amount or 0),
+            "voucher_quantity": int(slab.voucher_quantity or 0),
+        }
+        slabs.append(item)
+        hall.append(
+            {
+                "name": slab.reward_destination or slab.reward_title,
+                "title": slab.reward_title,
+                "contest": "Used Car" if "used" in (contest.category or contest.title or "").lower() else "Secured",
+                "target_value": float(slab.target_value or 0),
+                "travellers": int(slab.travellers or 0),
+                "reward_kind": slab.reward_kind or "travel",
+            }
+        )
+    return {
+        "id": str(contest.id),
+        "slug": contest.slug,
+        "title": contest.title,
+        "category": contest.category,
+        "tagline": contest.tagline or "Dream. Perform. Explore.",
+        "start_on": contest.start_on,
+        "end_on": contest.end_on,
+        "travel_package": contest.travel_package,
+        "pdd_deadline": contest.pdd_deadline,
+        "winner_announce_on": contest.winner_announce_on,
+        "travel_start": contest.travel_start,
+        "travel_end": contest.travel_end,
+        "products": contest.products or [],
+        "terms": contest.terms or "Qualification uses disbursed business in the contest window after PDD clearance.",
+        "require_pdd": bool(contest.require_pdd),
+        "description": contest.description or contest.title,
+        "status": contest.status,
+        "slabs": slabs,
+        "hall": hall,
+        "promo": _promo(contest),
+    }
+
+
+@router.get("/showcase")
+def contest_showcase(db: Session = Depends(get_db)) -> dict:
+    """Public demo showcase. Does not publish contests or expose costs."""
+    ensure_defaults(db)
+    rows = (
+        db.query(PartnerContest)
+        .filter(PartnerContest.slug.in_(("grand-reward-challenge-2027-secured", "grand-reward-challenge-2027-used-car")))
+        .all()
+    )
+    if not rows:
+        rows = db.query(PartnerContest).all()
+    rows.sort(key=lambda row: 0 if "secured" in f"{row.slug or ''} {row.category or ''}".lower() else 1)
+    items = [_showcase_payload(db, row) for row in rows]
+    hall = [card for item in items for card in item.get("hall") or []]
+    db.commit()
+    return {
+        "demo": True,
+        "published": False,
+        "title": "The Grand Reward Challenge 2027",
+        "tagline": "Dream. Perform. Explore.",
+        "start_on": items[0]["start_on"] if items else "2027-01-01",
+        "end_on": items[0]["end_on"] if items else "2027-03-31",
+        "items": items,
+        "hall": hall,
+        "destinations": ["Kerala", "Phuket/Krabi", "Tashkent", "Singapore"],
+        "message": "Demo preview. Launch contests stay draft until authorized publish.",
+    }
+
+
 @router.get("")
 def list_public_contests(db: Session = Depends(get_db)) -> dict:
     rows = _live_website_contests(db)

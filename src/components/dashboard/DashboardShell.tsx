@@ -8,6 +8,7 @@ import { useDailyLogin } from "@/hooks/use-daily-login";
 import { Loader2, LogOut, UserCircle } from "lucide-react";
 import { getRoleLabel } from "@/lib/role-access";
 import { NotificationCenter } from "@/components/dashboard/NotificationCenter";
+import { ContestHallPopup } from "@/components/dashboard/ContestHallPopup";
 
 export function DashboardShell({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
@@ -51,6 +52,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           <main className="flex-1 p-4 lg:p-6 overflow-auto">{children}</main>
         </div>
       </div>
+      <ContestHallPopup />
     </SidebarProvider>
   );
 }
