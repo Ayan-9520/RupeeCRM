@@ -14,6 +14,7 @@ from app.api import (
     business,
     commission,
     contest_centre,
+    contest_monitor,
     contests,
     content_desk,
     customer,
@@ -45,6 +46,7 @@ from app.api import (
     support,
     public_careers,
     public_community,
+    public_contests,
     public_directory,
     public_leads,
     public_partners,
@@ -78,6 +80,7 @@ app.add_middleware(
 app.include_router(auth.router)
 app.include_router(leads.router)
 app.include_router(public_leads.router)
+app.include_router(public_contests.router)
 app.include_router(public_partners.router)
 app.include_router(public_careers.router)
 app.include_router(careers.router)
@@ -116,6 +119,7 @@ app.include_router(automation_rules.router)
 app.include_router(partner_desk.router)
 app.include_router(contests.router)
 app.include_router(contest_centre.router)
+app.include_router(contest_monitor.router)
 app.include_router(marketing_desk.router)
 app.include_router(content_desk.router)
 app.include_router(support.router)

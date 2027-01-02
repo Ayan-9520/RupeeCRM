@@ -873,6 +873,9 @@ def update_case(db: Session, user: User, case_id: UUID, payload: dict) -> dict:
         _freeze_commission(db, user, row)
     db.commit()
     db.refresh(row)
+    from app.services.contest_engine import refresh_partner_contests
+
+    refresh_partner_contests(db, row.partner_user_id)
     return serialize(row, _invoice_index(db))
 
 
@@ -1210,6 +1213,9 @@ def apply_approved_dump(db: Session, user: User, batch_id: UUID) -> dict:
     batch.status = "applied" if skipped == 0 else "partially_applied"
     write_audit(db, action="lender_dump_import", actor_user_id=user.id, entity_type="lender_dump", entity_id=str(batch.id), detail={"applied": applied, "skipped": skipped})
     db.commit()
+    from app.services.contest_engine import refresh_partner_contests
+
+    refresh_partner_contests(db)
     return {"applied": applied, "skipped": skipped, "batch_id": str(batch.id), "status": batch.status}
 
 
@@ -1234,6 +1240,9 @@ def rollback_lender_dump(db: Session, user: User, batch_id: UUID) -> dict:
     batch.status = "rolled_back"
     write_audit(db, action="lender_dump_rollback", actor_user_id=user.id, entity_type="import_batch", entity_id=str(batch.id), detail={"restored": restored})
     db.commit()
+    from app.services.contest_engine import refresh_partner_contests
+
+    refresh_partner_contests(db)
     return {"restored": restored}
 
 

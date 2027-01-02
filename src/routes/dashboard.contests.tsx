@@ -68,6 +68,9 @@ function PartnerContestsPage() {
   const [active, setActive] = useState(0);
   const [board, setBoard] = useState<Array<Record<string, unknown>>>([]);
   const [error, setError] = useState("");
+  const [notes, setNotes] = useState<Array<Record<string, unknown>>>([]);
+  const [language, setLanguage] = useState("en");
+  const [optedOut, setOptedOut] = useState(false);
 
   useEffect(() => {
     request<{ items: Contest[] }>("/api/contests/dashboard")
@@ -78,6 +81,10 @@ function PartnerContestsPage() {
           const next = await request<{ items: Array<Record<string, unknown>> }>(`/api/contests/${rows[0].id}/leaderboard`);
           setBoard(next.items || []);
         }
+        const inbox = await request<{ items: Array<Record<string, unknown>>; preferences?: { language?: string; opted_out?: boolean } }>("/api/contests/notifications");
+        setNotes(inbox.items || []);
+        setLanguage(inbox.preferences?.language || "en");
+        setOptedOut(Boolean(inbox.preferences?.opted_out));
       })
       .catch((err) => setError(err instanceof Error ? err.message : "Could not load contests"))
       .finally(() => setLoading(false));
@@ -111,6 +118,52 @@ function PartnerContestsPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-5">
       {error ? <p className="text-sm text-red-700">{error}</p> : null}
+      <div className="rounded-2xl border border-[#d8ecdd] bg-white p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold text-[#390A5D]">Contest notifications</h2>
+          <div className="flex gap-2">
+            <select
+              value={language}
+              onChange={async (event) => {
+                const next = event.target.value;
+                setLanguage(next);
+                await request("/api/contests/notification-preferences", {
+                  method: "PUT",
+                  body: JSON.stringify({ language: next, in_app: true, opted_out: optedOut }),
+                });
+              }}
+              className="rounded-xl border border-[#d8ecdd] px-3 py-1 text-sm"
+            >
+              <option value="en">English</option>
+              <option value="hi">Hindi</option>
+            </select>
+            <label className="flex items-center gap-2 text-sm text-[#5c4d72]">
+              <input
+                type="checkbox"
+                checked={optedOut}
+                onChange={async (event) => {
+                  const next = event.target.checked;
+                  setOptedOut(next);
+                  await request("/api/contests/notification-preferences", {
+                    method: "PUT",
+                    body: JSON.stringify({ language, in_app: !next, opted_out: next }),
+                  });
+                }}
+              />
+              Opt out
+            </label>
+          </div>
+        </div>
+        <div className="mt-3 space-y-2">
+          {notes.length === 0 ? <p className="text-sm text-[#5c4d72]">No contest notices yet.</p> : null}
+          {notes.slice(0, 6).map((row) => (
+            <div key={String(row.id)} className="rounded-xl bg-[#f5fcf7] px-3 py-2">
+              <p className="font-semibold text-[#390A5D]">{String(row.title)}</p>
+              <p className="text-sm text-[#5c4d72]">{String(row.body || "")}</p>
+            </div>
+          ))}
+        </div>
+      </div>
       {items.length === 0 ? (
         <div className="rounded-2xl border border-[#d8ecdd] bg-white p-6">
           <p className="font-semibold text-[#390A5D]">No published contests</p>
@@ -202,23 +255,40 @@ function PartnerContestsPage() {
 
           <div className="overflow-hidden rounded-[22px] border border-[#d8ecdd] bg-white">
             <div className="border-b border-[#d8ecdd] px-5 py-3 font-display text-lg font-bold text-[#390A5D]">Contest Leaderboard</div>
+            <div className="grid gap-3 p-4 sm:grid-cols-3">
+              {board.slice(0, 3).map((row, index) => (
+                <div key={`podium-${String(row.rank)}`} className={`rounded-2xl p-4 text-center ${index === 0 ? "bg-[#10672B] text-white" : "bg-[#EAF6EE] text-[#390A5D]"}`}>
+                  <Trophy className={`mx-auto size-6 ${index === 0 ? "text-white" : "text-[#10672B]"}`} />
+                  <p className="mt-2 text-xs font-semibold uppercase tracking-wide">Rank {String(row.rank)}</p>
+                  <p className="mt-1 font-bold">{String(row.name)}</p>
+                  <p className="text-sm">{inr(Number(row.disbursed_amount || 0))}</p>
+                </div>
+              ))}
+            </div>
             <table className="min-w-full text-sm">
               <thead className="bg-[#f5fcf7] text-left text-xs uppercase text-[#5c4d72]">
                 <tr>
                   <th className="px-4 py-2">Rank</th>
+                  <th className="px-4 py-2">Move</th>
                   <th className="px-4 py-2">DSA Partner</th>
                   <th className="px-4 py-2">Disbursal</th>
+                  <th className="px-4 py-2">Achievement</th>
+                  <th className="px-4 py-2">Milestone</th>
                   <th className="px-4 py-2">Status</th>
                 </tr>
               </thead>
               <tbody>
                 {board.map((row) => (
-                  <tr key={`${String(row.dsa_id)}-${String(row.rank)}`} className="border-t border-[#d8ecdd]">
+                  <tr key={`${String(row.name)}-${String(row.rank)}`} className={`border-t border-[#d8ecdd] ${row.is_self ? "bg-[#EAF6EE]" : ""}`}>
                     <td className="px-4 py-2">{String(row.rank)}</td>
+                    <td className="px-4 py-2">{Number(row.rank_delta || 0) > 0 ? `↑ ${String(row.rank_delta)}` : Number(row.rank_delta || 0) < 0 ? `↓ ${Math.abs(Number(row.rank_delta || 0))}` : "—"}</td>
                     <td className="px-4 py-2">
-                      {String(row.name)} · {String(row.dsa_id)}
+                      {String(row.name)}
+                      {row.is_self ? " · You" : ""}
                     </td>
                     <td className="px-4 py-2">{inr(Number(row.disbursed_amount || 0))}</td>
+                    <td className="px-4 py-2">{String(row.qualification_percent || 0)}%</td>
+                    <td className="px-4 py-2">{String(row.destination || row.reward || "—")}</td>
                     <td className="px-4 py-2">{statusLabel(String(row.status || ""))}</td>
                   </tr>
                 ))}

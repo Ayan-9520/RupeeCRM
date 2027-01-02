@@ -12,6 +12,7 @@ from app.models import DEFAULT_PIPELINE_STAGES, CustomerProfile, Lead, LeadPurch
 from app.schemas import LeadOut
 from app.services.audit import write_audit
 from app.services.leads import lead_product_key, mask_phone, normalize_phone, phone_tail
+from app.services.contest_engine import refresh_partner_contests
 from app.services.loan_cases import sync_case_for_purchase
 from app.services.name_sync import sync_customer_name
 
@@ -565,6 +566,7 @@ def patch_my_lead(
         sync_case_for_purchase(db, p, None, reopened=stage_before == "rejected" and p.pipeline_stage != "rejected")
     except Exception:
         db.rollback()
+    refresh_partner_contests(db, p.buyer_user_id)
     return _purchase_out(db, p)
 
 

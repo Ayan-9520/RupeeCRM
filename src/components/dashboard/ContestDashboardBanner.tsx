@@ -86,7 +86,7 @@ export function ContestDashboardBanner() {
       .then((data) => {
         const rows = data.items || [];
         const live =
-          rows.find((row) => row.status === "published") ||
+          rows.find((row) => row.status === "published" || row.status === "active") ||
           (admin ? rows.find((row) => String(row.slug || "").includes("grand-reward") || row.title.toUpperCase().includes("GRAND REWARD")) : null);
         setContest(live || null);
       })

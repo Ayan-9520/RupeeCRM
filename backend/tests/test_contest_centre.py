@@ -54,7 +54,16 @@ def main() -> None:
     secured = next((item for item in overview.get("contests", []) if "Secured" in str(item.get("title"))), {})
     check("secured contest keeps configured dates", secured.get("start_on") == "2027-01-01" and secured.get("end_on") == "2027-03-31")
     check("pdd and winner dates configured", secured.get("pdd_deadline") == "2027-04-15" and secured.get("winner_announce_on") == "2027-04-30")
-    check("draft slabs are configurable", len(secured.get("slabs") or []) >= 5)
+    slabs = secured.get("slabs") or []
+    destinations = {str(item.get("reward_destination")) for item in slabs}
+    check("draft slabs are configurable", len(slabs) >= 5)
+    check("secured slabs use approved destinations", {"Kerala", "Phuket/Krabi", "Tashkent", "Singapore"} <= destinations)
+    used = next((item for item in overview.get("contests", []) if "Used Car" in str(item.get("title"))), {})
+    voucher = next((item for item in (used.get("slabs") or []) if item.get("reward_kind") == "voucher"), {})
+    check("used car voucher bracket is configurable", float(voucher.get("voucher_amount") or 0) == 5000 and float(voucher.get("min_value") or 0) == 7500000)
+    badges = ((secured.get("rules") or {}).get("badges") or [])
+    check("achievement badges are configurable", any(item.get("key") == "rising_star" for item in badges))
+    check("overlap stays disabled by default", (secured.get("rules") or {}).get("allow_overlap") is False)
 
     status, raw = call("GET", "/api/contests", partner)
     partner_list = json.loads(raw) if status == 200 else {}
@@ -79,6 +88,12 @@ def main() -> None:
     status, raw = call("GET", "/api/contest-centre/matrix", admin)
     matrix = json.loads(raw) if status == 200 else {}
     check("qualification matrix loads", status == 200 and len(matrix.get("items") or []) >= 2)
+
+    status, raw = call("GET", "/api/contest-centre/calc-logs", admin)
+    logs = json.loads(raw) if status == 200 else {}
+    check("calculation audit logs load", status == 200 and isinstance(logs.get("items"), list))
+    status, _ = call("GET", "/api/contest-centre/calc-logs", partner)
+    check("partner cannot read calculation logs", status == 403)
 
     status, raw = call("GET", "/api/contest-centre/notifications", admin)
     notes = json.loads(raw) if status == 200 else {}

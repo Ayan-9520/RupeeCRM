@@ -45,6 +45,27 @@ def ensure_academy(db: Session) -> None:
             )
         )
         added = True
+    if "grand-reward-challenge-2027" not in existing:
+        db.add(
+            AcademyCourse(
+                slug="grand-reward-challenge-2027",
+                title="Grand Reward Challenge 2027",
+                tagline="Contest explanation, qualification rules, PDD and FAQs.",
+                category="contest",
+                product="contest",
+                badge="Contest Ready",
+                points=20,
+                modules=[
+                    {"title": "Contest explanation", "body": "The Grand Reward Challenge tracks eligible partner disbursal after authorized publish."},
+                    {"title": "Qualification rules", "body": "Qualification uses CRM disbursement records and the published slab targets."},
+                    {"title": "Product training", "body": "Secured loans and used-car loans stay on their own contest tracks."},
+                    {"title": "PDD requirements", "body": "Pending PDD files must be cleared before final qualification."},
+                    {"title": "FAQs", "body": "Winners are never auto-approved. Travel is not booked from this lesson."},
+                ],
+                published=True,
+            )
+        )
+        added = True
     if added:
         db.commit()
 

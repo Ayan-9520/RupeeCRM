@@ -1804,6 +1804,9 @@ class PartnerContest(Base):
     end_on: Mapped[str] = mapped_column(String(10), nullable=False, default="")
     products: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
     terms: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    tagline: Mapped[str] = mapped_column(String(160), nullable=False, default="")
+    description: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    travel_package: Mapped[str] = mapped_column(String(240), nullable=False, default="")
     category: Mapped[str] = mapped_column(String(40), nullable=False, default="")
     pdd_deadline: Mapped[str] = mapped_column(String(10), nullable=False, default="")
     winner_announce_on: Mapped[str] = mapped_column(String(10), nullable=False, default="")
@@ -1813,6 +1816,10 @@ class PartnerContest(Base):
     require_pdd: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     pdd_stage: Mapped[str] = mapped_column(String(40), nullable=False, default="collected")
     budget_amount: Mapped[float] = mapped_column(Numeric(14, 2), nullable=False, default=0)
+    eligible_lenders: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    eligible_partner_categories: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    website_visible: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    mobile_visible: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     rules: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
     created_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -1834,6 +1841,12 @@ class ContestSlab(Base):
     reward_cost: Mapped[float] = mapped_column(Numeric(14, 2), nullable=False, default=0)
     badge_key: Mapped[str] = mapped_column(String(40), nullable=False, default="")
     qualifier_cap: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    travellers: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    reward_kind: Mapped[str] = mapped_column(String(20), nullable=False, default="travel")
+    min_value: Mapped[float] = mapped_column(Numeric(14, 2), nullable=False, default=0)
+    max_value: Mapped[float] = mapped_column(Numeric(14, 2), nullable=False, default=0)
+    voucher_amount: Mapped[float] = mapped_column(Numeric(14, 2), nullable=False, default=0)
+    voucher_quantity: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
 
 class ContestProgress(Base):
@@ -1853,6 +1866,7 @@ class ContestProgress(Base):
     rank: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     status: Mapped[str] = mapped_column(String(30), nullable=False, default="tracking")
     badges: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    calc: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 
@@ -1869,6 +1883,15 @@ class ContestWinner(Base):
     notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
     decided_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    workflow_stage: Mapped[str] = mapped_column(String(40), nullable=False, default="provisional")
+    destination: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    travellers: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    entitlement: Mapped[str] = mapped_column(String(200), nullable=False, default="")
+    approved_budget: Mapped[float] = mapped_column(Numeric(14, 2), nullable=False, default=0)
+    travel_docs_status: Mapped[str] = mapped_column(String(40), nullable=False, default="pending")
+    fulfillment_status: Mapped[str] = mapped_column(String(40), nullable=False, default="pending")
+    finance_approved: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    history: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -1896,8 +1919,36 @@ class ContestDeliveryLog(Base):
     attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     last_error: Mapped[str] = mapped_column(String(300), nullable=False, default="")
     provider_ref: Mapped[str] = mapped_column(String(80), nullable=False, default="")
+    language: Mapped[str] = mapped_column(String(8), nullable=False, default="en")
+    scheduled_for: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class ContestNotifyPref(Base):
+    __tablename__ = "contest_notify_prefs"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    language: Mapped[str] = mapped_column(String(8), nullable=False, default="en")
+    in_app: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    opted_out: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    email_consent: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    sms_consent: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    whatsapp_consent: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    push_consent: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    max_per_day: Mapped[int] = mapped_column(Integer, nullable=False, default=20)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class ContestEventRule(Base):
+    __tablename__ = "contest_event_rules"
+
+    event_key: Mapped[str] = mapped_column(String(40), primary_key=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    notify_partner: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    notify_rm: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    notify_admin: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    cooldown_hours: Mapped[int] = mapped_column(Integer, nullable=False, default=12)
 
 
 class ContestChannelSetting(Base):
@@ -1908,6 +1959,41 @@ class ContestChannelSetting(Base):
     live: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     provider: Mapped[str] = mapped_column(String(40), nullable=False, default="")
     notes: Mapped[str] = mapped_column(String(240), nullable=False, default="")
+
+
+class ContestCalcLog(Base):
+    __tablename__ = "contest_calc_logs"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    contest_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, index=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, index=True)
+    action: Mapped[str] = mapped_column(String(40), nullable=False, default="recompute")
+    before: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    after: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ContestConfigRevision(Base):
+    __tablename__ = "contest_config_revisions"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    contest_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, index=True)
+    actor_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    action: Mapped[str] = mapped_column(String(40), nullable=False, default="update")
+    snapshot: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ContestAnalyticsEvent(Base):
+    __tablename__ = "contest_analytics_events"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    contest_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True, index=True)
+    event_key: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    path: Mapped[str] = mapped_column(String(160), nullable=False, default="")
+    source: Mapped[str] = mapped_column(String(40), nullable=False, default="website")
+    device: Mapped[str] = mapped_column(String(20), nullable=False, default="unknown")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
 
 
 class MarketingAsset(Base):

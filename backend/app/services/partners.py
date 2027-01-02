@@ -109,6 +109,10 @@ def upsert_partner_from_website(db: Session, payload: dict) -> PartnerApplicatio
         docs = {str(i): d for i, d in enumerate(docs)}
     if not isinstance(docs, dict):
         docs = {}
+    if payload.get("campaign_source"):
+        docs["campaign_source"] = str(payload.get("campaign_source"))[:40]
+    if payload.get("contest_slug"):
+        docs["contest_slug"] = str(payload.get("contest_slug"))[:80]
 
     existing = (
         db.query(PartnerApplication)

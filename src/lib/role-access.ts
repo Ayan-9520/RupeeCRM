@@ -181,6 +181,12 @@ export const NAV_ITEMS: NavItem[] = [
     roles: ["dsa", "affiliate"],
     group: "main",
   },
+  {
+    title: "Contest monitor",
+    url: "/dashboard/contest-monitor",
+    roles: ["ceo", "super_admin", "admin", "caller", "coordinator"],
+    group: "main",
+  },
   { title: "Payouts", url: "/dashboard/admin/payouts", roles: ADMIN_ROLES, group: "admin" },
   { title: "Invoice approvals", url: "/dashboard/invoice-approvals", roles: ADMIN_ROLES, group: "main" },
   { title: "Finance report", url: "/dashboard/finance", roles: ADMIN_ROLES, group: "admin" },
@@ -224,6 +230,9 @@ function financeSeatUrls(level: string): Set<string> {
     "/dashboard/profile",
     "/dashboard/settings",
   ]);
+  if (level === "rm" || level === "manager" || level === "business_head") {
+    urls.add("/dashboard/contest-monitor");
+  }
   if (level === "accounts" || level === "business_head") {
     urls.add("/dashboard/admin/payouts");
     urls.add("/dashboard/finance");
@@ -236,7 +245,7 @@ function opsDesk(role: AppRole | null, level: string, department?: string | null
 }
 
 function opsUrls(): Set<string> {
-  return new Set(["/dashboard", "/dashboard/performance", "/dashboard/cases", "/dashboard/submissions", "/dashboard/profile", "/dashboard/settings"]);
+  return new Set(["/dashboard", "/dashboard/performance", "/dashboard/cases", "/dashboard/submissions", "/dashboard/contest-monitor", "/dashboard/profile", "/dashboard/settings"]);
 }
 
 export function isTeamLeader(role: AppRole | null, financeLevel?: string | null, department?: string | null, grade?: string | null): boolean {
@@ -244,11 +253,11 @@ export function isTeamLeader(role: AppRole | null, financeLevel?: string | null,
 }
 
 function teamLeadUrls(): Set<string> {
-  return new Set(["/dashboard", "/dashboard/admin/call-queue", "/dashboard/call-floor", "/dashboard/profile", "/dashboard/settings"]);
+  return new Set(["/dashboard", "/dashboard/admin/call-queue", "/dashboard/call-floor", "/dashboard/contest-monitor", "/dashboard/profile", "/dashboard/settings"]);
 }
 
 function callerUrls(): Set<string> {
-  return new Set(["/dashboard", "/dashboard/performance", "/dashboard/calls", "/dashboard/learn", "/dashboard/profile", "/dashboard/settings"]);
+  return new Set(["/dashboard", "/dashboard/performance", "/dashboard/calls", "/dashboard/learn", "/dashboard/contest-monitor", "/dashboard/profile", "/dashboard/settings"]);
 }
 
 function pathAllowed(path: string, urls: Set<string>): boolean {
@@ -263,6 +272,9 @@ export function canAccessPath(role: AppRole | null, pathname: string, financeLev
   if (opsDesk(role, level, department)) return pathAllowed(path, opsUrls());
   if (isTeamLeader(role, level, department, grade)) return pathAllowed(path, teamLeadUrls());
   if (role === "caller") return pathAllowed(path, callerUrls());
+  if (role === "coordinator" && (department || "").toUpperCase() === "HR" && (path === "/dashboard/contest-monitor" || path.startsWith("/dashboard/contest-monitor/"))) {
+    return false;
+  }
   if (path === "/dashboard/rudra" || path.startsWith("/dashboard/rudra/")) return isPlatformAdmin(role);
   if (level && (pathname === "/dashboard/invoice-approvals" || pathname.startsWith("/dashboard/invoice-approvals/"))) return true;
   if ((level === "accounts" || level === "business_head") && (pathname === "/dashboard/admin/payouts" || pathname.startsWith("/dashboard/admin/payouts/"))) return true;
@@ -318,6 +330,9 @@ export function getNavForRole(role: AppRole | null, financeLevel?: string | null
     return NAV_ITEMS.filter((item) => allow.has(item.url));
   }
   const items = NAV_ITEMS.filter((item) => item.roles.includes(role));
+  if ((department || "").toUpperCase() === "HR") {
+    return items.filter((item) => item.url !== "/dashboard/contest-monitor");
+  }
   if (!financeLevel || isPlatformAdmin(role)) return items;
   const allowed = new Set<string>(["/dashboard/invoice-approvals"]);
   if (financeLevel === "accounts" || financeLevel === "business_head") allowed.add("/dashboard/admin/payouts");
